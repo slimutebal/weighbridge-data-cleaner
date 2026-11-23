@@ -113,5 +113,9 @@ export function deriveBuyerEsg(pileId) {
   if (value.includes("ESG")) return "ESG";
   if (value.includes("MEIM")) return "MEIM";
   if (value.includes("QMB")) return "QMB";
+  // GEN (v1.3.1): exact SCGEN-<digits> PILE IDs only, so malformed or
+  // embedded variants ("SCGEN-", "SCGEN-ABC", "XSCGEN-00001") keep the
+  // existing ESG fallback.
+  if (/^SCGEN-\d+$/.test(value.trim())) return "GEN";
   return "ESG";
 }
