@@ -184,6 +184,35 @@ and **Refresh Cleaning** afterward:
   both of these already trigger it automatically) — use it any time you
   want to manually re-apply the latest List DT cache or settings.
 
+## 12a. Application updates (v1.3.2)
+
+- **Settings → Application Update** shows the version you are running and,
+  if one has finished downloading, the update that is waiting.
+- **Check for Updates** looks for a newer version at the same address you
+  opened the app from. If you are offline it says the check failed — that
+  does not mean the app is up to date. Nothing changes until you choose
+  **Update Now**.
+- Before **Update Now**: finish or copy your work. Updating **reloads the
+  app** — uploaded files, results, and approvals/confirmations from this
+  session are lost. Your List DT, pending sync entries, and settings stay.
+- Close every other tab/window of the app first; Update Now is refused
+  while another one is open, or while cleaning or a List DT
+  update/save/sync is running. You can also just close all app windows
+  and reopen the app to start the new version.
+- If it says the update **did not finish activating in time**, nothing was
+  reloaded. Keep working or save your output; when **Reload to Finish
+  Update** appears, use it (it asks for confirmation again), or close all
+  app windows and reopen.
+- If it says this window **cannot be updated in place**, the update stays
+  waiting: save your output, close every app window, and reopen the app.
+- A window showing "updated in another window" keeps working on the
+  previous version until you reload it — save/copy what you need first.
+- If a window shows **"Weighbridge Data Cleaner could not open safely"**
+  instead of the app, nothing was lost. Close every window/tab of the app
+  and open it again. If it keeps happening while online, press
+  Ctrl+Shift+R. If it still happens, use an up-to-date Chrome or Edge in a
+  normal (not private) window and check that the disk is not full.
+
 ## 13. Reset
 
 - **Clear / Reset** (top header) removes all uploaded files and clears the

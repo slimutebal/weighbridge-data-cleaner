@@ -204,3 +204,48 @@ compared against a configured minimum tonnage threshold
 - the approved 12-column TSV/clean output schema is unchanged: Recorded
   Net is what's copied, and no threshold/status/confirmation field ever
   enters the output.
+
+## D013 - Application Updates Are User-Confirmed, Single-Window, and Never Automatic (v1.3.2, proposed — awaiting Supervisor review)
+
+Adds Settings → **Application Update / Update Aplikasi**. An "update" is
+the deployed static app at the same origin and path the app was opened
+from, delivered by a newer service worker; there is no GitHub/download
+updater and nothing on disk is changed.
+
+- Only a WAITING worker whose atomic precache completed counts as "update
+  ready". A version is displayed only if that worker reports it from its
+  own precached `config/app-config.json`; otherwise "update ready" with no
+  version. First-time installation of offline support is never presented
+  as an upgrade.
+- Activation happens only after an explicit confirmation that warns the
+  app will reload and that uploaded files, cleaning results, and
+  session-scoped approvals/confirmations will be lost (local List DT,
+  pending sync, and preferences persist). Cancel changes nothing.
+- Activation is refused while cleaning or a List DT update/save/sync is in
+  flight (`js/core/operation-activity.js`, wrapping the real operations).
+- The waiting worker itself refuses activation while any other window of
+  the app is open; the operator closes the others or simply closes all
+  windows and reopens. This is the one narrowly scoped exception to the
+  OFFLINE-2 "no skipWaiting" lifecycle; `clients.claim()` remains unused
+  and no page is ever reloaded because of a lifecycle event alone.
+- Every page is served only from the revision cache that answered its own
+  navigation, recorded persistently (page id → revision cache name +
+  timestamp; no user data) before `index.html` is returned. Windows that
+  existed at activation — or were still opening — therefore keep their
+  revision until they reload, across worker restarts; that revision's cache
+  is kept while they are open. A page's revision is never inferred from the
+  set of caches, a missing revision cache/asset is a network error rather
+  than a fallback, and activation fails closed (update stays waiting) when
+  the requesting window's revision cannot be tracked. (REVISE pass:
+  replaces the first submission's in-memory "affinity", which the
+  Supervisor showed could mix versions.)
+- The app document is served only after its page's revision record has
+  been written and read back. Without a reported page id, or when the
+  record cannot be stored, the window gets a static "could not open
+  safely" page that loads no app files; a file request from a page with an
+  absent, malformed, or unreadable record fails. Unknown is never treated
+  as "current". (REVISE 2: the Supervisor reproduced old HTML + new JS when
+  a crossing navigation's record write failed.)
+
+See `docs/OFFLINE_RISK_REGISTER.md` R-11/R-19/R-20/R-21 and README
+"Application updates".

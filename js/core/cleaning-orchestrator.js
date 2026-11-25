@@ -7,6 +7,7 @@ import { buildGroupSummary } from "./report-builder.js";
 import { clean as cleanHync } from "../profiles/hync/cleaner.js";
 import { clean as cleanSlnc } from "../profiles/slnc/cleaner.js";
 import { clean as cleanEsg } from "../profiles/esg/cleaner.js";
+import { trackOperation, OPERATION } from "./operation-activity.js";
 
 const PROFILE_CLEANERS = [
   { id: "HYNC", clean: cleanHync },
@@ -14,7 +15,15 @@ const PROFILE_CLEANERS = [
   { id: "ESG", clean: cleanEsg },
 ];
 
-export async function runCleaning(bucketedFiles) {
+// v1.3.2: every cleaning run is registered with operation-activity.js so a
+// user-confirmed application update can never reload mid-run. The wrapper
+// is bookkeeping only — it returns/throws exactly what the untouched
+// implementation below returns/throws.
+export function runCleaning(bucketedFiles) {
+  return trackOperation(OPERATION.CLEANING, () => runCleaningUntracked(bucketedFiles));
+}
+
+async function runCleaningUntracked(bucketedFiles) {
   const [shiftRules, listDt, appConfig] = await Promise.all([
     loadShiftRules(),
     loadListDt(),

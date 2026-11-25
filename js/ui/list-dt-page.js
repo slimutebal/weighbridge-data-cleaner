@@ -9,6 +9,7 @@ import { loadAppConfig } from "../core/app-settings.js";
 import { announce } from "./live-announcer.js";
 import { t, subscribeLanguage } from "./i18n.js";
 import { mountSettingsTrigger } from "./settings-panel.js";
+import { trackOperation, OPERATION } from "../core/operation-activity.js";
 
 function formatUpdatedAt(updatedAt) {
   if (!updatedAt) return t("listdt.na");
@@ -157,7 +158,11 @@ export function mountListDtPage(container, { onUpdated } = {}) {
     renderTexts();
   }
 
-  updateBtn.addEventListener("click", async () => {
+  // v1.3.2: the whole Update List DT flow (fetch → status refresh →
+  // re-clean) is one tracked List DT operation for the app-update guard.
+  updateBtn.addEventListener("click", () => trackOperation(OPERATION.LIST_DT_UPDATE, runListDtUpdate));
+
+  async function runListDtUpdate() {
     updateBtn.disabled = true;
     updateState = "updating";
     feedbackText = t("listdt.updating");
@@ -188,9 +193,11 @@ export function mountListDtPage(container, { onUpdated } = {}) {
     }
 
     updateBtn.disabled = false;
-  });
+  }
 
-  syncPendingBtn.addEventListener("click", async () => {
+  syncPendingBtn.addEventListener("click", () => trackOperation(OPERATION.LIST_DT_SYNC, runSyncPending));
+
+  async function runSyncPending() {
     const pending = getPendingSyncEntries();
     if (!pending.length) return;
 
@@ -224,7 +231,7 @@ export function mountListDtPage(container, { onUpdated } = {}) {
 
     syncPendingBtn.disabled = false;
     renderTexts();
-  });
+  }
 
   subscribeLanguage(() => {
     renderTexts();

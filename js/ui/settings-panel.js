@@ -4,6 +4,7 @@
 // every later open or language change, never duplicated.
 import { getLanguage, setLanguage, t, subscribeLanguage } from "./i18n.js";
 import { mountThemeSelector, loadStoredThemeMode } from "./theme-selector.js";
+import { renderAppUpdateSection } from "./app-update-panel.js";
 
 let dialogEl = null;
 let lastTrigger = null;
@@ -110,6 +111,12 @@ function buildContent() {
   mountThemeSelector(themeContainer, { initialValue: loadStoredThemeMode() || "auto" });
 
   dialogEl.appendChild(themeSection);
+
+  // --- Application Update (v1.3.2) -------------------------------------
+  // Rendered from js/core/app-update.js controller state on every rebuild;
+  // the update state itself never lives in this dialog's DOM, so reopening
+  // Settings or switching language never loses or duplicates it.
+  renderAppUpdateSection(dialogEl);
 }
 
 // Keeps the dialog's own text current even while closed, so it never shows

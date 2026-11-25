@@ -10,6 +10,30 @@ release version. Where the repository's current evidence was ambiguous,
 the ambiguity was recorded explicitly (§2) and has since been resolved by
 an explicit Supervisor decision (§2.4) rather than by guessing.
 
+## 0a. Current status update — v1.3.2 (Builder record, awaiting Supervisor review)
+
+The §0 table below is the historical V2-0 record and is kept as-is. Since
+then `config/app-config.json` advanced to `1.3.1` (commit `7dbd4b7`,
+"fix(esg): add GEN buyer mapping and bump version to v1.3.1"), and the
+v1.3.2 working-tree change (user-controlled application updates) sets it
+to `1.3.2`:
+
+| Item | Value |
+|---|---|
+| Latest actual Git-tagged release | `v1.0.3` (unchanged) |
+| Application version at HEAD `7dbd4b7` | `1.3.1` — not tagged |
+| Application version in the v1.3.2 working tree | `1.3.2` — **not committed, not tagged, not released, not deployed** |
+| Git tag corresponding to `1.3.1` or `1.3.2` | **none** |
+| Authoritative source for the application version | `config/app-config.json` (unchanged) |
+
+`1.3.2` is a PATCH-level increment per §3.4 recorded by the Builder for
+Supervisor review; no tag or release is created or implied. The running
+version is shown in the header and in Settings → Application Update, both
+read from the `config/app-config.json` the window actually loaded (from
+its own cached app-shell revision when offline). A downloaded-but-waiting
+update's version is shown separately and only when that waiting service
+worker reports it from its own precached `config/app-config.json`.
+
 ## 0. Current status (Supervisor-resolved, V2-0 correction pass)
 
 | Item | Value |

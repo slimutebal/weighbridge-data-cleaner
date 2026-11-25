@@ -8,8 +8,10 @@ See `docs/INFRASTRUCTURE_BLUEPRINT.md` for the confirmed infrastructure referenc
 
 **Status:** the v0.2 Operational Pilot passed
 (`docs/PILOT_VALIDATION_LOG.md`). Latest tagged release: **`v1.0.3`**.
-Current application version at HEAD (`config/app-config.json`):
-**`1.3.0`** — not yet tagged. Use remains controlled; additional
+Current application version in the working tree (`config/app-config.json`):
+**`1.3.2`** (user-controlled application updates; built on HEAD
+`7dbd4b7`, whose version was `1.3.1`) — not tagged, not released, and not
+claimed as deployed anywhere; awaiting Supervisor review. Use remains controlled; additional
 real-file evidence can continue to be appended to
 `docs/PILOT_VALIDATION_LOG.md`. See `docs/VERSIONING_POLICY.md` for the
 full version/tag reconciliation.
@@ -339,7 +341,9 @@ prefix or its parentheses.
 ## Settings, theme, and language
 
 **Settings** (Phase C1) is a native `<dialog>` opened from the button at the
-right of the compact List DT bar. It contains two controls:
+right of the compact List DT bar. It contains two preference controls,
+plus the **Application Update / Update Aplikasi** section added in v1.3.2
+(see "Application updates" below):
 
 - **Theme** — Auto / Light / Dark, moved here from the header. Behavior is
   unchanged from before: **Auto** follows the OS/browser
@@ -393,6 +397,143 @@ NO. DT, and every copied/exported TSV column name and value are identical
 regardless of the selected language. Selecting Indonesian does not change
 the Excel Decimal Format preference (and vice versa) — language and decimal
 format are independent settings.
+
+## Application updates (v1.3.2)
+
+Settings → **Application Update / Update Aplikasi** lets the operator see
+and apply a newer **deployed** version of the app, under their control.
+
+**What an update is.** The app's static files (HTML/CSS/JS/config/bundled
+List DT) as deployed at the **same web address and path** the app was
+opened from — e.g. the same GitHub Pages URL, a company static host, or
+`http://localhost` during development. It is **not** a download from
+GitHub and does **not** update a local checkout or a folder on disk. To
+publish a new version, deploy the new static files to that same address
+(with `service-worker.js` updated — its `CACHE_REVISION` must be
+regenerated whenever any app-shell file changes; see "Deploying an update"
+below). Subdirectory hosting (e.g. `https://host/weighbridge/`) and
+`localhost` both work; the service worker's scope is the folder that
+contains `index.html`.
+
+**Controls.**
+
+- **Running version** — the version this window is actually running
+  (`config/app-config.json` as loaded by this window, i.e. from its own
+  cached revision).
+- **Downloaded update** — shown only when a complete update is downloaded
+  and waiting. Its version is shown only if the waiting update reports it
+  from its own downloaded `config/app-config.json`; otherwise the app says
+  "Ready, waiting (version not reported)" rather than guessing.
+- **Check for Updates / Cek Update** — asks the browser to re-check the
+  deployed `service-worker.js` at the same address. There is no background
+  polling by the app itself (browsers may still check on their own when the
+  app is opened; that never applies anything either).
+- **Update Now / Update Sekarang** — enabled only when an update has been
+  **completely** downloaded and installed into its own offline cache. While
+  it is still downloading, the status says so and the button stays
+  disabled. Nothing is ever applied automatically.
+
+Status messages (also announced through an accessible `role="status"`
+live region) distinguish: checking; downloading/installing; ready (with
+or without a reported version); **no newer version found** (only after a
+check that actually reached the deployed site); **check failed — offline,
+timed out, or site unreachable** (never shown as "up to date"); download
+failed (the current version stays in use and available offline); first-
+time preparation of offline support (on a first visit — not an update);
+unsupported browser; insecure origin (updates need `https://` or
+`localhost`); and activation problems with a retry path.
+
+**Confirmation and data loss.** Update Now always opens a confirmation
+first. Applying an update **reloads the app**: uploaded files, cleaning
+results, and approvals/confirmations made in this session (weight
+exceptions, low-net confirmations) **are lost — copy or save any output you
+need before continuing.** Kept across the update: the local List DT
+cache, pending Google Sheet sync entries, and saved preferences (language,
+theme, Excel decimal format). **Cancel** (or Escape) leaves the session
+and the downloaded update exactly as they were.
+
+**Not while work is running.** Update Now is refused while cleaning, an
+**Update List DT**, a DT-correction save, or a **Sync Pending DT** is in
+progress — checked before the confirmation opens and again immediately
+before the update is applied. These operations are tracked at their source
+(`js/core/operation-activity.js`), not by a separate UI flag.
+
+**Other open windows/tabs.** All tabs and installed-app windows of this app
+share one service worker. To avoid switching another window's session to
+new files mid-work, Update Now is **refused while any other window or tab
+of this app is open** — the message says how many. Close the others (keep
+only the one you are updating from) and choose Update Now again, or simply
+close every app window and reopen the app, which also starts the new
+version. This check is made by the waiting service worker itself at the
+moment of activation, not only by the page.
+
+**Each window keeps the version it was opened with.** When a page is
+opened, the service worker records — before returning the page — which
+cached version (revision) served it; every later file that page loads
+comes only from that same revision, even after an update was activated,
+after the service worker was stopped and restarted by the browser, or if
+the page was still opening while the update was applied. A window that was
+opened before an update was applied (for example one opened while the
+operator was confirming Update Now elsewhere, or the updating window
+itself if it has not reloaded yet) therefore keeps working consistently on
+the previous version — **possibly for a long time, until it is reloaded** —
+and shows a notice asking to copy/save output and reload. It is never
+reloaded automatically, and it never receives the new version's files. The
+previous version's cached files are kept while any such window is open
+(plus a 5-minute grace period) and removed afterwards.
+
+**When a window cannot be linked to one version, the app does not start
+in it.** If the browser does not report the new page's identity, or the
+small version record cannot be saved and read back (for example browser
+storage is full, blocked, or failing), the window shows a plain
+"could not open safely" page (English and Indonesian) instead of the app.
+That page loads no app files, so it can never mix versions; nothing is
+changed and List DT, pending sync, and settings are kept. To recover:
+close every window/tab of the app and open it again; if it keeps
+happening while online, press Ctrl+Shift+R (loads the app directly from
+the site, bypassing the offline copy); if it still happens, use an
+up-to-date Chrome or Edge in a normal (non-private) window and check free
+disk space. Likewise, any file request from a window whose version record
+is missing, damaged, or unreadable fails instead of being answered with
+whichever version happens to be current. If the updating window's own
+version cannot be confirmed, or its cached files are gone, Update Now
+refuses ("cannot be updated in place") and the update stays waiting —
+close every app window and reopen the app. See
+`docs/OFFLINE_RISK_REGISTER.md` R-19/R-21.
+
+**Offline and failures.** A check while offline fails with an honest
+message and changes nothing. A failed or interrupted download never
+replaces the current version — the previous version stays fully usable
+offline. The browser itself may hold an accepted update back while a
+window of the previous version is still loading (Chromium was observed
+holding it for about 5 minutes); the app then reports that activation did
+not finish in time and does not reload. If the update activates later, the
+updating window shows **Reload to Finish Update**, which reloads only after
+the same confirmation.
+
+**First transition from 1.3.1.** A window running 1.3.1 has no update
+section, so 1.3.2 itself is applied the original way: once deployed, it
+downloads in the background, waits, and starts the next time **all** app
+windows have been closed and the app is reopened. From 1.3.2 onward,
+Update Now is available.
+
+**Deploying an update** (maintainers):
+
+1. Change the app files, and bump `config/app-config.json` `"version"`
+   per `docs/VERSIONING_POLICY.md`.
+2. Add every new runtime file (HTML/CSS/JS/config/data/icon) to
+   `APP_SHELL_URLS` in `service-worker.js`, and finish every other
+   runtime/service-worker change. The fingerprint covers these files, so
+   this must happen **before** step 3.
+3. Last, regenerate `CACHE_REVISION`: run
+   `node tests/helpers/print-cache-revision.mjs` and copy the value into
+   `service-worker.js` (the `tests/offline2-service-worker.test.mjs`
+   fingerprint test fails until this matches; any later runtime edit means
+   repeating this step).
+4. Run the automated tests (`node tests/<name>.test.mjs` for each file).
+5. Deploy all files together to the same address/path. Operators then use
+   **Check for Updates** → **Update Now**, or simply reopen the app after
+   closing all of its windows.
 
 ## Unmatched DT Correction
 
@@ -620,6 +761,24 @@ non-blocking — its success or failure never gates cleaning startup, and
 a hard reload against the network always still produces a correct,
 current application even if the cache is stale or absent.
 
+**Update lifecycle (v1.3.2).** A newly deployed version still downloads
+into its own separate, atomic cache and then **waits**; it never takes
+over an open window by itself. It starts either when every app window has
+been closed and the app is reopened (the original OFFLINE-2 behavior), or
+when the operator explicitly confirms **Update Now** in Settings from the
+only open app window — the single, narrowly scoped exception to the
+original "never skipWaiting" policy, with the safeguards described in
+"Application updates" above and in `docs/OFFLINE_RISK_REGISTER.md`
+(R-11, R-19, R-21). The new version's files are downloaded bypassing the
+browser HTTP cache, so a static host's caching headers cannot mix files
+from two deployments into one cached version. Each open page is served
+only from the cached version that served it (tracked by a small record of
+page id → cached version; no files or results are stored there). If that
+cached version's file is missing, the request fails rather than being
+answered from the network or another version — a hard reload
+(Ctrl+Shift+R, which bypasses the service worker) or closing and
+reopening the app recovers.
+
 The Google Apps Script List DT endpoint remains strictly network-only:
 the service worker never intercepts, caches, or synthesizes a response
 for it (or for any cross-origin/non-GET request), so **Update List DT**
@@ -691,13 +850,40 @@ Storage; they remain in-memory/session-scoped exactly as before OFFLINE-2.
   by design for this MVP. A basic PWA install path (`manifest.json` +
   Service Worker, OFFLINE-2) does now exist and has passed genuine
   manual/browser full-offline validation — see "Offline behavior" above.
+- Application updates (v1.3.2) only come from the deployed address the app
+  was opened from; there is no GitHub/download updater. Update Now needs
+  every other window of the app closed, always reloads (session work is
+  lost — the confirmation says so), and is refused while cleaning or List
+  DT work is running. A window that already existed when an update was
+  applied (including one still opening at that moment) stays on the
+  previous version until it is reloaded — that can be a long time if the
+  operator ignores its notice — and the previous version's cached files are
+  kept for as long as it stays open (R-19/R-21). The browser may also hold
+  an accepted update back for minutes (observed ≈5 min in Chromium) while
+  such a window loads. Windows already running 1.3.1 cannot use Update
+  Now; they move to 1.3.2 by closing all app windows and reopening.
+- Version tracking needs a browser that reports page identity to the
+  service worker (verified only in Chromium) and writable site storage.
+  Where either is missing, a service-worker-controlled window shows the
+  "could not open safely" page instead of the app (online, Ctrl+Shift+R
+  still loads the site directly; offline there is no fallback by design).
 - Automated coverage lives in `tests/` as individually runnable `*.test.mjs`
   scripts — lost-row reconciliation, weight integrity, weight exception
   resolution, low net weight, DT correction, ESG full-width ORE
   delimiters, bundled List DT integrity/cache-priority/fallback and
   exact-parity baseline comparison (OFFLINE-1), and manifest/service-worker
   structural policy plus a second exact-parity baseline comparison
-  (OFFLINE-2) (129 cases total as of this writing; run each file directly
+  (OFFLINE-2), and the v1.3.2 user-controlled update flow
+  (`tests/app-update-service-worker.test.mjs` runs the real
+  `service-worker.js` in `node:vm` with fake worker APIs;
+  `tests/app-update-controller.test.mjs` drives `js/core/app-update.js`
+  with fake registrations; `tests/app-update-revision-isolation.test.mjs`
+  covers worker restart, several previous/failed-install caches,
+  navigation crossing activation, late activation, and unbound (unrecorded)
+  navigations against the real
+  worker; `tests/operation-activity.test.mjs` covers the
+  busy-operation tracking) (206 named cases across the counted suites,
+  plus the two ESG assertion scripts, as of this writing; run each file directly
   with Node, no test framework or `npm install` required — the count will
   drift as test files are added, so treat it as a snapshot, not a
   contract). `tests/offline1-baseline-parity.test.mjs` and

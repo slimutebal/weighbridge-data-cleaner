@@ -1,4 +1,5 @@
 import { normalizeDtId, toCanonicalDtId } from "./normalizers.js";
+import { trackOperation, OPERATION } from "./operation-activity.js";
 
 const LOCAL_STORAGE_KEY = "weighbridge.listDt.cache.v1";
 const PENDING_SYNC_KEY = "weighbridge.listDt.pendingSync.v1";
@@ -246,7 +247,15 @@ export async function classifyDtCorrections(entries) {
 // Callers should only pass entries already classified "new" by
 // classifyDtCorrections() above — this function itself does not re-check
 // for duplicates/conflicts, it just writes what it's given.
-export async function upsertLocalDtMappings(entries) {
+//
+// v1.3.2: the exported name is a tracked wrapper (operation-activity.js) so a
+// user-confirmed application update never reloads mid-save; behavior is
+// unchanged.
+export function upsertLocalDtMappings(entries) {
+  return trackOperation(OPERATION.LIST_DT_SAVE, () => upsertLocalDtMappingsUntracked(entries));
+}
+
+async function upsertLocalDtMappingsUntracked(entries) {
   const listDt = await loadListDt();
   const baseRecords = serializeCurrentRecords(listDt);
   const overlay = new Map(baseRecords.map((record) => [normalizeDtId(record.dt_id), record]));
@@ -341,7 +350,15 @@ function interpretBucketedResponse(result, entries) {
 // pass/fail for the whole batch. dt_id in the payload is always the
 // canonical master display format (e.g. "SCM-LIM 221"), never a raw
 // "... DT" value — this app does not modify the endpoint URL or its logic.
-export async function syncDtMappingsToGoogleSheet(endpointUrl, entries) {
+//
+// v1.3.2: tracked wrapper (operation-activity.js), behavior unchanged.
+export function syncDtMappingsToGoogleSheet(endpointUrl, entries) {
+  return trackOperation(OPERATION.LIST_DT_SYNC, () =>
+    syncDtMappingsToGoogleSheetUntracked(endpointUrl, entries)
+  );
+}
+
+async function syncDtMappingsToGoogleSheetUntracked(endpointUrl, entries) {
   if (!endpointUrl) return { ok: false, reason: "No List DT endpoint configured." };
   if (!entries.length) return { ok: true, synced: [] };
 
@@ -389,7 +406,14 @@ export async function syncDtMappingsToGoogleSheet(endpointUrl, entries) {
   }
 }
 
-export async function refreshFromEndpointInBackground(endpointUrl) {
+// v1.3.2: tracked wrapper (operation-activity.js), behavior unchanged.
+export function refreshFromEndpointInBackground(endpointUrl) {
+  return trackOperation(OPERATION.LIST_DT_UPDATE, () =>
+    refreshFromEndpointInBackgroundUntracked(endpointUrl)
+  );
+}
+
+async function refreshFromEndpointInBackgroundUntracked(endpointUrl) {
   if (!endpointUrl) return { ok: false, reason: "No List DT endpoint configured." };
 
   try {

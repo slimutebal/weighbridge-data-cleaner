@@ -10,6 +10,10 @@ OFFLINE REGRESSION GATE: PASS.** Automated regression
 browser full-offline validation (performed by the Supervisor/user) both
 passed — see the OFFLINE-2 scenario list below for the per-scenario
 record. **V2 — Offline & PWA Readiness workstream: COMPLETE.**
+**v1.3.2 (user-controlled application updates):** Builder automated and
+local-browser evidence recorded in "v1.3.2 scenarios" (first submission,
+historical), "v1.3.2 REVISE pass" (historical), and "v1.3.2 REVISE 2" below; Supervisor
+gate **pending**.
 
 **Baseline commit:** `5c6482b`. The retained baseline fixture
 (`tests/fixtures/offline1-baseline-5c6482b.json`) was captured by
@@ -469,6 +473,263 @@ unreachability with the local HTTP origin confirmed still reachable; for
 OFFLINE-2, verified full request-layer isolation (DevTools "Offline"
 throttling confirmed active, or OS-level adapter disabled, checked in the
 Network tab) — not just "I didn't click anything that needs network."
+
+## v1.3.2 scenarios — user-controlled application updates (Builder evidence; Supervisor gate PENDING)
+
+v1.3.2 adds Settings → Application Update and one narrowly scoped,
+user-confirmed exception to the OFFLINE-2 "no `skipWaiting`" lifecycle
+(see `docs/OFFLINE_RISK_REGISTER.md` R-11/R-19/R-20). The OFFLINE-2
+records above are **historical evidence** for the OFFLINE-2 design as it
+was gated; in particular the "Service worker installation" scenario's
+structural note "no `self.skipWaiting()`" no longer describes the code
+exactly — it now holds for install/activate/fetch, with the single
+confirmed-activation call site described below. Nothing above is
+re-asserted as proof of v1.3.2 behavior.
+
+> **Historical — first v1.3.2 submission (Supervisor result: REVISE).**
+> The two subsections below record the first submission exactly as run.
+> They are kept as evidence of what was tested then, not as proof of the
+> current design: the Supervisor reproduced revision mixing after a worker
+> restart, with more than one previous cache, and for a navigation
+> crossing activation, and the "sub-second" characterization of the
+> remaining exposure was wrong. The revision-isolation design and its
+> evidence are in **"v1.3.2 REVISE pass"** further below.
+
+### Automated (Builder, first submission, run on the v1.3.2 working tree)
+
+| Suite | Result | What it proves |
+|---|---|---|
+| `tests/app-update-service-worker.test.mjs` | 17/17 PASS | Real `service-worker.js` in `node:vm`: atomic precache with `cache: "reload"`; failed precache leaves revision A serving offline; waiting worker reports its own precached version (not the network); dry-run never activates; worker-level refusal with other app windows (controlled or not) even when the UI is bypassed; other-scope windows ignored; `userConfirmed: true` required; invalid/non-waiting requests refused; duplicate requests never call `skipWaiting()` twice; natural activation cleanup unchanged; confirmed activation pins pre-existing windows to revision A, new pages get B, pinned cache released once unused and never recreated; allowlist-only interception under `/wb/` scope |
+| `tests/app-update-controller.test.mjs` | 28/28 PASS | `js/core/app-update.js` with fake registrations: first install vs upgrade; existing waiting worker; ready only after `installed`; network/offline/timeout check failures never "up to date"; failed download; duplicate checks; lifecycle events never activate/reload; cancel; exactly-one confirmed activation then one reload; busy gating before confirm and at confirm; other-window refusal at dry run and at activation; replaced/missing waiting worker; bounded timeouts; late activation needs a confirmed reload; persisted storage keys untouched (any `localStorage` access throws in this suite) |
+| `tests/operation-activity.test.mjs` | 9/9 PASS | `runCleaning`, Update List DT, local DT save, Google sync register as in-flight for their whole duration; tracking is result/error transparent and ref-counted |
+| `tests/offline2-service-worker.test.mjs` | 29/29 PASS | Adapted: the blanket "never skipWaiting" assertion is replaced by "exactly one call site, never in install/activate/fetch, preceded by confirmation/waiting/other-window guards"; app-shell coverage now also walks `js/` on disk so uncommitted modules are caught; fingerprint matches |
+
+Mutation check (Builder): 15 deliberate safety regressions were injected
+one at a time into `service-worker.js` / `js/core/app-update.js` (e.g.
+removing the other-window guard, the confirmation check, revision
+pinning, the HTTP-cache bypass, the busy re-check; adding skipWaiting to
+install or an automatic reload on controllerchange); each one made at
+least one of the suites above fail; originals restored byte-identically.
+
+### Browser (Builder, first submission, local controlled deployments — NOT the Supervisor gate)
+
+Environment: Chromium 1234 build driven by Playwright 1.57 (headless) on
+Windows, **in-memory browser profile** (Chromium's on-disk Cache Storage
+failed with "Unexpected internal error" for any on-disk profile in the
+Builder environment). Two local test deployments served by a throwaway
+Node static server under `http://localhost:<port>/wb/` (subdirectory
+scope) with `Cache-Control: max-age=600` on every file: Revision A = exact
+v1.3.2 working-tree shell; Revision B = A + version `1.3.3-test-b` + one
+JS and one CSS marker + recomputed `CACHE_REVISION`. Nothing was
+published.
+
+| Check | Result |
+|---|---|
+| First visit: "offline support being prepared", not an upgrade; Update Now disabled | PASS |
+| Revision B with one file returning 404: reported as failed download, never ready, A still controls | PASS |
+| B downloading (4 s delayed file): "installing", Update Now disabled; HYNC+SLNC re-clean completes on A meanwhile | PASS |
+| B ready only after install completed; version `1.3.3-test-b` read from B's own precache; page still on A JS/CSS/config | PASS |
+| Reopen Settings + switch English/Indonesian: ready state kept, single section, localized controls, `role="status"`/`aria-live="polite"` | PASS |
+| Second tab open: Update Now refused with count; direct `WB_UPDATE_ACTIVATE` to the worker (UI bypassed) refused `other-windows`; B still waiting | PASS |
+| Confirmation text (reload, session loss, copy first, what is kept; versions A→B); default focus Cancel | PASS |
+| Cancel: no navigation, results and in-page sentinel intact, B still waiting | PASS |
+| Confirm: exactly one navigation, JS/CSS/config/header all B, no reload loop over a further 4 s | PASS |
+| Session data gone after update (as warned); List DT cache, pending sync, language, theme, decimal keys unchanged | PASS |
+| After update: running version `1.3.3-test-b`, "updated (previous v1.3.2)"; only B's cache remains | PASS |
+| Origin down + offline: Check fails "offline" (not "up to date"); HYNC/SLNC/ESG results unchanged | PASS |
+| Cold boot of a new window with origin down: B loads, HYNC 337 / 14421,19 · SLNC 109 / 4776,33 · ESG 224 / 10547,46 | PASS |
+| Console errors/warnings across all windows | 0 |
+| Deployed 1.3.1 (`7dbd4b7`) → 1.3.2: 1.3.1 window has no update UI; 1.3.2 installs and waits; no takeover/reload; after closing all windows, reopening runs 1.3.2 with the new section, old cache removed | PASS (4/4) |
+
+The unmatched-DT counts in the browser rows reflect a deliberately seeded
+one-record List DT `localStorage` cache (used to prove preservation); row
+counts and tonnage match the approved baselines.
+
+**NOT RUN (browser):** full browser restart / on-disk persistence (on-disk
+profile unavailable in this environment); installed PWA standalone
+window; real HTTPS host (e.g. GitHub Pages); Firefox/Safari; busy-operation
+refusal in a live page (cleaning completes too fast to catch mid-run —
+covered by automated tests only); the sub-second "window opened between
+the worker's check and activation" race (covered by the vm tests only);
+activation/worker timeouts in a live browser (automated only). Supervisor
+browser gate: **pending**.
+
+## v1.3.2 REVISE pass — revision isolation (Builder evidence; Supervisor gate PENDING)
+
+> **Historical — REVISE pass as submitted (Supervisor result: REVISE).**
+> Kept as run. Its handling of *unrecorded* navigations was unsafe: a
+> page whose record write failed (or that had no `resultingClientId`) was
+> still given the app and then treated as the active revision, which the
+> Supervisor reproduced as old `index.html` + new `main.js`. Corrected in
+> **"v1.3.2 REVISE 2"** below; everything else here still applies.
+
+Design (see `docs/OFFLINE_RISK_REGISTER.md` R-21 and the header of
+`service-worker.js`): each navigation persists "page id → revision cache
+name" (+ timestamp) in `weighbridge-cleaner-lifecycle-v1` **before**
+returning `index.html`; every app-shell subresource is answered only from
+the cache recorded for the requesting page; missing cache/asset → network
+error; cleanup keeps caches recorded for open pages or <5-min-old records,
+removes never-recorded caches only at activation, defers deletion while an
+install is pending; confirmed activation fails closed for untracked
+requesters, a missing requester cache, or unwritable metadata; the worker
+replies "accepted" without awaiting `skipWaiting()`. Final
+`CACHE_REVISION`: `8d74e3243b2c7720`.
+
+### Failing-then-passing regression suite
+
+`tests/app-update-revision-isolation.test.mjs` (real `service-worker.js`
+in `node:vm`; a worker "restart" re-creates the runtime with the same
+Cache Storage and windows **without** re-firing install/activate):
+
+| Case | First-submission worker | REVISE worker |
+|---|---|---|
+| R1 restart keeps a pre-activation page on its revision | FAIL (got `B:/wb/js/main.js`) | PASS |
+| R2 old revision kept while its page is open after restart; released after close | FAIL | PASS |
+| R3 OLD + A + empty failed-install + populated stale caches; open OLD and A pages | FAIL (OLD page not served OLD: "w0 stays on OLD") | PASS |
+| R4 empty failed-install cache never used / never triggers deletion | FAIL | PASS |
+| R5 other apps' caches untouched | PASS | PASS |
+| R6 navigation answered by A (record write held) crossing B's activation → only A subresources, also after restart | FAIL (got `B:/wb/js/main.js`) | PASS |
+| R7 crossing page not yet a visible client keeps A within the grace period | FAIL | PASS |
+| R8 requester never reloads (late activation / reload failure / busy deferral): A across three restarts; status reports previous revision | FAIL | PASS |
+| R9 recorded revision cache missing → network error, cache not recreated | FAIL (got B) | PASS |
+| R10 untracked requester → activation refused `revision-unknown` | FAIL | PASS |
+| R11 requester revision cache missing → refused `revision-cache-missing` | FAIL | PASS |
+| R12 no deletion while another worker is installing/waiting | PASS | PASS |
+| R13 metadata minimal (client id key → `{cacheName, at}` only; puts only to metadata cache) | FAIL | PASS |
+| R14 chained A→B→C: B page pinned to B after C activates and after restart | FAIL | PASS |
+
+Mutation check (8 targeted regressions in the REVISE worker, each restored
+byte-identically): not awaiting the record before `index.html`; in-memory
+only lookup; open pages not protected; never-recorded caches deleted at
+any time; missing revision falling back to the own revision; no
+install/waiting guard; no `revision-unknown` refusal; no grace period —
+**all 8 detected**.
+
+The former test "confirmed activation with an ambiguous previous revision
+(two old caches) pins nothing and cleans up" asserted the unsafe deletion
+and was replaced by "two previous caches (one an empty failed install)
+never cause deletion of the cache an open page uses".
+
+### Browser (Builder, REVISE, local controlled deployments — NOT the Supervisor gate)
+
+Same environment as above (Chromium 1234 via Playwright 1.57, headless,
+in-memory profile, local static server under `/wb/` with `max-age=600`).
+Revision A = exact working tree (`8d74e3243b2c7720`); Revision B = A +
+version `1.3.3-test-b` + JS/CSS markers (`41c8cc864e2d1f9c`); for the
+crossing scenario a test-only Revision A variant (`d99d75e2e9bbb95c`)
+holds navigations with `?wbSlowNav` for 4 s **before** recording the
+page's revision. Worker restarts use CDP `ServiceWorker.stopAllWorkers`
+(confirmed `runningStatus: stopped`).
+
+| Scenario / check | Result |
+|---|---|
+| **X — navigation crossing a UI-confirmed Update Now** | |
+| Window 2 navigation starts (held 4 s by A); window 1 confirms Update Now at 0.96 s; worker accepts; Chromium holds activation; window 1 shows "did not finish activating in time", **no reload** | PASS |
+| While held: both windows run and receive only revision A (loaded JS/CSS, fetched `main.js`, `app.css`, `app-config.json`, `shift-rules.json`) | PASS |
+| Chromium activated B late — ≈301 s after the navigation began | PASS (observed) |
+| After late activation: window 1 offers **Reload to Finish Update**, still not reloaded, still all A | PASS |
+| After late activation: window 2 (index from A, now controlled by B) receives only A, shows the previous-version notice, not reloaded | PASS |
+| Revision A cache retained while its windows are open | PASS |
+| Window 2 cleans HYNC (337 rows / 14,421.19 t) on A after activation | PASS |
+| Real worker stop/restart: both A windows still receive only A | PASS |
+| Confirmed **Reload to Finish** moves window 1 to all-B; window 2 stays A until it reloads | PASS |
+| **Y — requester stays on its old document; extra caches** | |
+| Direct confirmed `WB_UPDATE_ACTIVATE` accepted; requester not reloaded (late activation / reload failure model) | PASS |
+| Old document receives only A after activation; previous-version notice; no auto reload | PASS |
+| Activation kept A (open page) and removed an empty failed-install cache and a populated unreferenced stale revision cache | PASS |
+| Real worker stop/restart: old document still only A; then cleans HYNC 337 rows (lazy `shift-rules.json` from A) | PASS |
+| New window opened after activation runs B while A stays retained for the old document | PASS |
+| Old document moves to B only when reloaded | PASS |
+| Console errors/warnings (X and Y) | 0 |
+| **Original A → B gate rerun (18 steps)** — all PASS; the old-cache step now expects A kept right after the update and released once its page is gone and the 5-min grace period passed (observed ≈314 s) | 18/18 PASS, 0 console errors |
+| **Deployed 1.3.1 → 1.3.2 transition rerun** | 4/4 PASS |
+
+**NOT RUN (browser):** full browser restart / on-disk persistence
+(on-disk Cache Storage unavailable in this environment); installed PWA
+standalone window; real HTTPS host; Firefox/Safari (and therefore
+browser-specific `resultingClientId`/activation-holding behavior outside
+Chromium); busy-operation refusal in a live page (automated only); a
+lifecycle-metadata write failure in a live browser (automated structural
+coverage only). Supervisor browser gate: **pending**.
+
+## v1.3.2 REVISE 2 — unrecorded navigations (Builder evidence; Supervisor gate PENDING)
+
+**Policy (fail closed where a page's revision cannot be established):**
+
+| Situation | Behavior |
+|---|---|
+| Navigation, record written **and read back** | App `index.html` from this worker's revision (normal) |
+| Navigation without `resultingClientId` | Static recovery page (HTTP 503, `no-store`, script-free, EN/ID guidance); app not started |
+| Navigation whose record write throws, or resolves but cannot be read back | Same recovery page; app not started |
+| App-shell file requested by a page with an absent, malformed, or unreadable record | `Response.error()` — never the active revision by assumption, never the network |
+| Recorded revision cache or file missing | `Response.error()` (unchanged) |
+| Request with no requesting page (browser-initiated) | Manifest and icons only, from this worker's revision; anything else `Response.error()` |
+| Confirmed activation | Unchanged refusals (untracked requester, missing requester cache, metadata probe); these protect only the requester — other pages are protected by the navigation-time binding above |
+
+Recovery guidance on the page: close every window/tab of the app and
+reopen; if it persists while online, Ctrl+Shift+R (bypasses the service
+worker, loads the site directly); otherwise use a current Chrome/Edge in a
+normal window and check storage. No data is touched. Final
+`CACHE_REVISION`: `db2433b611d3bfbd`.
+
+### Failing-then-passing regression cases (`tests/app-update-revision-isolation.test.mjs`)
+
+| Case | REVISE worker (`8d74e3243b2c7720`) | REVISE 2 worker |
+|---|---|---|
+| R15 exact Supervisor reproduction (A active; w1 recorded; B accepts confirmed ACTIVATE; `putHook` throws only for `/w2`; w2 navigates through A; B activates; w2 requests `main.js`) | FAIL: `nav=A:/wb/index.html js=B:/wb/js/main.js` | PASS: recovery page; `main.js` network error |
+| R16 crossing navigation with no `resultingClientId` | FAIL: got `A:/wb/index.html` | PASS |
+| R17 absent record (before and after confirmed activation) | FAIL: A served `main.js` to an untracked page | PASS |
+| R18 malformed records (bad JSON, no name, foreign cache, non-string) | FAIL (threw) | PASS |
+| R19 metadata read failure | FAIL (threw) — test later corrected to use an installed worker (it could otherwise pass vacuously) | PASS |
+| R20 no-client requests: only manifest/icons | FAIL: `main.js` served without a client | PASS |
+| R21 first install + controlled boot + full offline reload of every shell file + restart | PASS | PASS |
+| R22 legacy 1.3.1 (`7dbd4b7` worker source) → 1.3.2 natural activation and reopen | PASS | PASS |
+| R23 record write that resolves but is not stored (read-back verification) | added after the fix; proven by mutation | PASS |
+
+Raw output of the failing run is kept in the Builder scratchpad. Mutation
+check of the new safeguards (each restored byte-identically): app served
+after a record failure; app served without a page id; unrecorded page
+assumed current; any file served without a client; malformed record
+assumed current; no read-back verification; metadata read failure assumed
+current — **all 7 detected**.
+
+### Browser (Builder, REVISE 2, local controlled deployments — NOT the Supervisor gate)
+
+Same environment as above. Revision A = working tree (`db2433b611d3bfbd`),
+Revision B (`d40808b26bf2068b`). Scenario Z uses a test-only A variant
+(`57dee4b56a508a67`) that holds `?wbSlowNav` navigations 4 s and, for
+`?wbFailRecord`, throws inside the real record-writing `try` block
+(injected lifecycle write failure).
+
+| Check | Result |
+|---|---|
+| Z0 write failure, no update: HTTP 503 recovery page, 0 scripts/stylesheets, no app header; an attempted `main.js` fetch from it is a network error | PASS (first run FAILED only on a harness predicate that counted the browser's own `/favicon.ico` request at the site root — outside the app scope, never intercepted; predicate corrected) |
+| Z0 reopening normally starts the app consistently on A | PASS |
+| Z1 crossing navigation (held 4 s, record write failing) during a UI-confirmed Update Now: recovery page, never the app | PASS |
+| Z1 B activated 4.15 s after the crossing navigation began (not held this time) | PASS (observed) |
+| Z1 after activation the unbound page still loads nothing; its `main.js` attempt is a network error, not B | PASS |
+| Z1 requester consistent: all A until its own confirmed reload, then all B; reloaded exactly once | PASS |
+| Z1 reopening the unbound window starts the app consistently on B | PASS |
+| Z1 only app shell revisions + lifecycle metadata in Cache Storage | PASS |
+| Z total | 9/9 (rerun); console entries are the expected 503 (recovery page), 404 (`/favicon.ico`), and `ERR_FAILED` from the deliberate fail-closed `main.js` probes |
+| X/Y (REVISE scenarios) rerun twice | 17/17 and 17/17, 0 console errors; late activation again ≈301–302 s |
+| Original 18-step A → B gate | 18/18, 0 console errors |
+| Deployed 1.3.1 → 1.3.2 transition | 4/4 |
+
+**Unexplained, not reproduced:** in the first batch run of this pass,
+scenario X aborted once — window 2 (crossing navigation, record write
+expected to succeed) did not render within 30 s, with four
+`net::ERR_FAILED` console errors and no evidence of any Revision B file
+reaching a Revision A page. It did not recur in five further attempts
+(three targeted diagnostics with request-level logging, plus the two full
+X/Y reruns above). Its cause is unknown; the observed behavior was fail
+closed (an availability failure, not version mixing).
+
+**NOT RUN (browser):** browsers that do not report `resultingClientId`
+(recovery-page path verified in the sandbox only); a genuine storage-quota
+write failure (only the injected failure was run); full browser restart /
+on-disk persistence; installed PWA window; real HTTPS host;
+Firefox/Safari.
 
 ## Regression comparison method
 

@@ -1199,6 +1199,104 @@ input:focus-visible,
   }
 }
 
+/* ==========================================================================
+   Application Update (v1.3.2) — Settings section, confirmation dialog, and
+   the page-level "updated in another window" notice. Reuses the existing
+   settings/dialog/button/status tokens; no new visual language.
+   ========================================================================== */
+
+.app-update-versions {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 8px;
+}
+
+.app-update-versions > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.app-update-versions dt {
+  color: var(--color-text-muted);
+  font-size: var(--fs-helper);
+}
+
+.app-update-versions dt::after {
+  content: ":";
+}
+
+.app-update-versions dd {
+  margin: 0;
+  font-size: var(--fs-helper);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.app-update-status {
+  margin: 0 0 8px;
+  font-size: var(--fs-body);
+  color: var(--color-text);
+}
+
+.app-update-status--success {
+  color: var(--color-success);
+}
+
+.app-update-status--warning {
+  color: var(--color-warning);
+}
+
+.app-update-status--error {
+  color: var(--color-danger);
+}
+
+.app-update-note {
+  margin: 0 0 8px;
+}
+
+.app-update-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.app-update-help {
+  margin: 8px 0 0;
+  font-size: var(--fs-helper);
+}
+
+.app-update-confirm-modal {
+  max-width: 480px;
+}
+
+.app-update-confirm-list {
+  margin: 8px 0 12px;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+}
+
+.app-update-confirm-loss {
+  font-weight: 600;
+  color: var(--color-danger);
+}
+
+.app-update-confirm-actions {
+  justify-content: flex-end;
+}
+
+.app-update-notice {
+  margin: 8px auto 0;
+  max-width: 1200px;
+  padding: 10px 16px;
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-control);
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+  font-weight: 600;
+}
+
 /* No overflow-x here (UI-5B navigation correction): every real table inside
    a result panel already scrolls via its own .summary-table-wrap /
    .table-scroll-wrap, so this ancestor never actually needed to catch

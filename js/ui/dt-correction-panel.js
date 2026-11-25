@@ -26,6 +26,7 @@ import { announce } from "./live-announcer.js";
 import { t } from "./i18n.js";
 import { attachScrollEdgeIndicators } from "./scroll-edge-indicators.js";
 import { TABLE_HEADER_NUMERIC_CLASS, TABLE_CELL_NUMERIC_CLASS } from "./table-utils.js";
+import { trackOperation, OPERATION } from "../core/operation-activity.js";
 
 // Draft contractor inputs and per-DT-id status (last local/Google sync
 // outcome) are kept at module scope — this panel is rebuilt from scratch on
@@ -364,7 +365,12 @@ export function renderDtCorrectionPanel(sectionContainer, group, groupId, opts =
   saveBtn.textContent = t("dtCorrection.saveButton");
   saveBtn.addEventListener("click", () => {
     saveBtn.disabled = true;
-    handleSave(uniqueEntries, sectionContainer, group, groupId, opts);
+    // v1.3.2: the whole multi-step save (classify → local write → pending
+    // queue → Google sync → re-clean) counts as one in-flight List DT save,
+    // so a user-confirmed app update can't land in a gap between steps.
+    trackOperation(OPERATION.LIST_DT_SAVE, () =>
+      handleSave(uniqueEntries, sectionContainer, group, groupId, opts)
+    );
   });
   body.appendChild(saveBtn);
 

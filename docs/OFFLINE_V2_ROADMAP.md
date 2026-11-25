@@ -369,6 +369,55 @@ version or Git tag. `config/app-config.json`'s `"version"` remains
 decision. A version/tag decision, if any, is separate and follows
 `docs/VERSIONING_POLICY.md` §3.6.
 
+### Post-workstream change — v1.3.2 user-controlled application updates [IMPLEMENTED, Supervisor review PENDING]
+
+Not a new V2 phase; recorded here because it amends the OFFLINE-2 update
+lifecycle above. Built on HEAD `7dbd4b7` (application version `1.3.1`);
+`config/app-config.json` is `1.3.2` in the working tree (not committed,
+tagged, or deployed).
+
+- **Authorized exception (narrow):** the OFFLINE-2 rule "no
+  `self.skipWaiting()`" is relaxed for exactly one path — a WAITING worker
+  may call `skipWaiting()` from its message handler when, and only when,
+  an app window sends `WB_UPDATE_ACTIVATE` with `userConfirmed: true`
+  after the operator confirmed Settings → **Update Now**, and the worker
+  itself verifies that this window is the only open window of the app in
+  its scope. No `clients.claim()`, no skipWaiting in install/activate/
+  fetch, no automatic reload (the requesting page reloads itself once).
+- **Safeguards:** confirmation with explicit session-data-loss warning;
+  refusal while cleaning/List DT update/save/sync is in flight (tracked at
+  the operations' source); worker-level other-window refusal (controlled
+  and uncontrolled windows); bounded timeouts with visible failure and
+  retry or close/reopen guidance; precache bypasses the HTTP cache.
+- **Revision isolation (REVISE pass, after the Supervisor reproduced
+  mixing in the first submission):** every navigation persists "page id →
+  revision cache" (lifecycle metadata only) before returning `index.html`;
+  each page's app-shell files come only from that recorded revision —
+  across worker restarts, for pages that existed at activation (possibly
+  for a long time if not reloaded), and for a navigation crossing
+  activation; a missing cache/asset is a network error, never another
+  revision; caches are deleted only when no open/just-created page needs
+  them and no install is pending; activation fails closed when the
+  requester's revision is untracked or its cache is missing. REVISE 2: a
+  navigation whose page cannot be bound (no page id, failed/unverified
+  record write) gets a static recovery page instead of the app, and files
+  requested by a page without a usable record fail — unknown is never
+  treated as the current revision. See
+  `docs/OFFLINE_RISK_REGISTER.md` R-07/R-11/R-12/R-19/R-20/R-21 and
+  `docs/OFFLINE_TEST_PLAN.md` "v1.3.2 scenarios" (historical first
+  submission) and "v1.3.2 REVISE pass".
+- **Protected behavior (§6):** unchanged. Cleaning, profile detection,
+  normalization, output schema/formatting, contractor matching,
+  validation/readiness, and exception workflows were not modified.
+  `js/core/cleaning-orchestrator.js` and `js/core/list-dt-manager.js`
+  received only behavior-neutral wrappers that register in-flight
+  operations (original bodies untouched; parity suites unchanged and
+  passing). The List DT endpoint URL is unchanged.
+- **New runtime modules** (all in `APP_SHELL_URLS`):
+  `js/core/app-update.js`, `js/core/operation-activity.js`,
+  `js/ui/app-update-panel.js`. `CACHE_REVISION` regenerated with the
+  existing deterministic helper.
+
 ## 9. OFFLINE-1 permitted difference and baseline chain
 
 The Contractor value for a row whose DT ID was "Unmatched" at baseline

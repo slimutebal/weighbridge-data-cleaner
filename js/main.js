@@ -11,6 +11,9 @@ import { loadStoredDecimalSeparator, storeDecimalSeparator } from "./core/decima
 import { mountLiveRegion, announce } from "./ui/live-announcer.js";
 import { initializeLanguage, t, subscribeLanguage } from "./ui/i18n.js";
 import { registerServiceWorker } from "./core/service-worker-registration.js";
+import { initAppUpdateController } from "./core/app-update.js";
+import { getActiveOperations } from "./core/operation-activity.js";
+import { mountAppUpdateNotice } from "./ui/app-update-panel.js";
 
 // One persistent aria-live region for the whole app (Phase B) — mounted
 // once here, before any other UI, so every module below can safely import
@@ -247,6 +250,18 @@ updateBottomActionBarHeight();
 // and mounted above — registration is fire-and-forget/non-blocking and its
 // outcome never gates cleaning or any other business state (see
 // js/core/service-worker-registration.js).
-registerServiceWorker();
+const serviceWorkerRegistration = registerServiceWorker();
+
+// v1.3.2 user-controlled updates: reuses the one registration above (never
+// registers again), reads the running version from the same appConfig the
+// header uses, and gates activation on the real in-flight operation state
+// (js/core/operation-activity.js). Nothing here checks, activates, or
+// reloads on its own — see js/core/app-update.js.
+initAppUpdateController({
+  registrationPromise: serviceWorkerRegistration,
+  runningVersion: appConfig.version,
+  getActiveOperations,
+});
+mountAppUpdateNotice();
 
 console.log("Weighbridge Data Cleaner UI shell loaded.");
