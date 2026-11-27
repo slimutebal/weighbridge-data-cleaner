@@ -5,7 +5,7 @@
 // here. Each Cleaning Group (Profile + Date + Declared Bucket Shift) stays
 // individually visible/selectable — profiles are never collapsed into one
 // ambiguous status.
-import { formatDecimal } from "../core/output-formatter.js";
+import { formatReconciliationTonnage, renderReconciliation, renderRunTonnage } from "./validation-panel.js";
 import { READINESS, computeGroupReadiness } from "../core/readiness.js";
 import { getGroupKey } from "../core/group-key.js";
 import { getEffectiveValidation, summarizeGroupReadiness } from "./group-readiness.js";
@@ -57,24 +57,31 @@ export function mountCleaningOverviewPage(container, { onOpenGroup, decimalSepar
     tr.appendChild(bucketTd);
 
     const rowsTd = document.createElement("td");
-    rowsTd.textContent = String(group.rows.length);
+    const report = group.reconciliation;
+    rowsTd.textContent = t("headline.rawCleanValue", { raw: report.rawRowCount, clean: report.cleanRowCount });
     rowsTd.classList.add(TABLE_CELL_NUMERIC_CLASS);
     tr.appendChild(rowsTd);
 
     const tonnageTd = document.createElement("td");
-    tonnageTd.textContent = formatDecimal(group.validation.cleanTonnage, currentDecimalSeparator);
+    tonnageTd.textContent = t("headline.rawCleanValue", {
+      raw: formatReconciliationTonnage(report, "raw", currentDecimalSeparator),
+      clean: formatReconciliationTonnage(report, "clean", currentDecimalSeparator),
+    });
     tonnageTd.classList.add(TABLE_CELL_NUMERIC_CLASS);
     tr.appendChild(tonnageTd);
 
     const statusTd = document.createElement("td");
     statusTd.appendChild(createStatusBadge(readiness.status, "status-badge--compact"));
     const detailText = buildHeaderDetailText(effectiveValidation, readiness);
-    if (detailText) {
-      const sub = document.createElement("div");
-      sub.className = "group-header-substatus";
-      sub.textContent = detailText;
-      statusTd.appendChild(sub);
-    }
+    const sub = document.createElement("div");
+    sub.className = "group-header-substatus";
+    sub.textContent = [
+      detailText, t("integrity." + report.status),
+      report.differenceUnits === null
+        ? t("integrity.unavailable")
+        : t("integrity.rowDifference", { net: formatReconciliationTonnage(report, "difference", currentDecimalSeparator) }),
+    ].filter(Boolean).join(" · ");
+    statusTd.appendChild(sub);
     tr.appendChild(statusTd);
 
     const actionTd = document.createElement("td");
@@ -129,8 +136,8 @@ export function mountCleaningOverviewPage(container, { onOpenGroup, decimalSepar
     const columns = [
       { key: "overview.date", numeric: false },
       { key: "overview.bucket", numeric: false },
-      { key: "overview.rows", numeric: true },
-      { key: "overview.netTonnage", numeric: true },
+      { key: "headline.rows", numeric: true },
+      { key: "headline.tonnage", numeric: true },
       { key: "overview.status", numeric: false },
       { key: "overview1.actionColumn", numeric: false },
     ];
@@ -176,13 +183,33 @@ export function mountCleaningOverviewPage(container, { onOpenGroup, decimalSepar
       renderFileErrors();
     }
 
+    if (currentResult.files?.length) {
+      const filesHeading = document.createElement("h3");
+      filesHeading.textContent = t("integrity.fileReports");
+      container.appendChild(filesHeading);
+      renderRunTonnage(container, currentResult.reconciliationTotals, currentDecimalSeparator);
+      for (const file of currentResult.files) {
+        const details = document.createElement("details");
+        const summary = document.createElement("summary");
+        summary.textContent = [
+          file.fileName, file.profile, file.uploadId, t("integrity." + file.reconciliation.status),
+          file.unresolvedIssues.length ? t("integrity.fileBlocksCopy") : "",
+        ].filter(Boolean).join(" · ");
+        details.appendChild(summary);
+        renderReconciliation(details, file.reconciliation, currentDecimalSeparator, {
+          fileLevel: true, issues: file.unresolvedIssues,
+        });
+        container.appendChild(details);
+      }
+    }
+
     if (!currentResult.groups.length) {
       const empty = document.createElement("p");
       empty.className = "placeholder-text";
       empty.textContent = currentResult.fileErrors.length
         ? t("results.noGroupsErrors")
         : t("overview1.emptyState");
-      container.appendChild(empty);
+      if (!currentResult.files?.length) container.appendChild(empty);
       return;
     }
 
@@ -199,7 +226,7 @@ export function mountCleaningOverviewPage(container, { onOpenGroup, decimalSepar
 
   return {
     showResult(result) {
-      currentResult = { groups: result.groups || [], fileErrors: result.fileErrors || [] };
+      currentResult = result;
       processing = false;
       render();
     },

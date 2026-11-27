@@ -2,7 +2,7 @@
 // js/ui/weight-exception-dialog.js's model. Row-scoped only — there is
 // deliberately no "Approve All" entry point anywhere in this module or
 // its callers, matching D011's weight-exception precedent.
-import { approveLowNetException } from "../core/low-net-weight-store.js";
+import { approveLowNetException, lowNetExceptionKeyFields } from "../core/low-net-weight-store.js";
 import { parseSourceRowId } from "../core/weight-integrity.js";
 import { formatFullDatetime } from "../core/output-formatter.js";
 import { t } from "./i18n.js";
@@ -235,13 +235,11 @@ export function openLowNetWeightDialog({ row, group, groupId, decimalSeparator }
     if (!optionBRadio.checked) return;
 
     approveLowNetException({
-      groupId,
-      sourceRowId: lnw.sourceRowId,
+      ...lowNetExceptionKeyFields(groupId, row),
       sourceFilename: row._sourceFilename || "",
       worksheetName,
       sourceRowNumber,
       profile: lnw.profile || group.profile,
-      recordedNetMinorUnits: lnw.recordedNetMinorUnits,
       thresholdMinorUnits: lnw.thresholdMinorUnits,
       thresholdTonnes: lnw.thresholdTonnes,
       confirmedBy: confirmedByInput.value.trim(),

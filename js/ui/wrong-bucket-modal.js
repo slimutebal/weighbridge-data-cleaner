@@ -1,3 +1,4 @@
+import { renderReconciliation } from "./validation-panel.js";
 import { t } from "./i18n.js";
 
 const BUCKET_LABEL_KEY = { DS: "import.dayShift", NS: "import.nightShift" };
@@ -65,6 +66,7 @@ function buildRejectionBlock(rejection, isFirst) {
     addLine(wrap, t("wrongBucket.dsRows"), rejection.dsCount);
     addLine(wrap, t("wrongBucket.nsRows"), rejection.nsCount);
     addLine(wrap, t("wrongBucket.unknownRows"), rejection.unknownCount);
+    if (rejection.reconciliation) renderReconciliation(wrap, rejection.reconciliation, ".", { fileLevel: true });
     return wrap;
   }
 

@@ -100,7 +100,7 @@ async function buildFileObject(relPath) {
 // optionally pre-populates the List DT localStorage cache exactly as
 // js/core/list-dt-manager.js's writeLocalStorageCache() would, to exercise
 // cache-priority scenarios without touching production code.
-export async function runPipelineOnSamples({ localStorageSeed } = {}) {
+export function installPipelineEnvironment({ localStorageSeed } = {}) {
   globalThis.XLSX = require(path.join(repoRoot, "lib/sheetjs/xlsx.full.min.js"));
   globalThis.localStorage = new MemoryStorage(
     localStorageSeed
@@ -108,6 +108,10 @@ export async function runPipelineOnSamples({ localStorageSeed } = {}) {
       : undefined
   );
   installFetchPolyfill();
+}
+
+export async function runPipelineOnSamples(options) {
+  installPipelineEnvironment(options);
 
   const { runCleaning } = await import(
     "file://" + repoRoot + "/js/core/cleaning-orchestrator.js"
@@ -136,13 +140,12 @@ export async function runPipelineOnSamples({ localStorageSeed } = {}) {
       date: group.date,
       bucket: group.bucket,
       rowCount: group.rows.length,
-      netTotal: Number(group.validation.cleanTonnage.toFixed(2)),
+      netTotal: Number(group.reconciliation.cleanUnits) / 10 ** group.reconciliation.precision,
       readiness: readiness.status,
       validation: {
         rawRowCount: group.validation.rawRowCount,
         cleanRowCount: group.validation.cleanRowCount,
         lostRowCount: group.validation.lostRowCount,
-        esgReportGroups: group.validation.esgReportGroups,
         duplicateNotaCount: group.validation.duplicateNotaCount,
         missingContractorCount: group.validation.missingContractorCount,
         missingSourceCount: group.validation.missingSourceCount,
@@ -153,8 +156,6 @@ export async function runPipelineOnSamples({ localStorageSeed } = {}) {
         weightIntegrityIssueCount: group.validation.weightIntegrityIssueCount,
         lowNetWeightCount: group.validation.lowNetWeightCount,
       },
-      skippedRowsCount: group.skippedRowsCount,
-      lostRowsCount: group.lostRowsCount,
       tsv,
       tsvLines: tsv.split("\n"),
     };
@@ -164,6 +165,15 @@ export async function runPipelineOnSamples({ localStorageSeed } = {}) {
     groupKey: (g) => `${g.profile}|${g.date}|${g.bucket}`,
     columnOrder: OUTPUT_COLUMN_ORDER,
     groups,
+    files: result.files.map(({ profile, reconciliation }) => ({
+      profile,
+      status: reconciliation.status,
+      rawRows: reconciliation.rawRowCount,
+      cleanRows: reconciliation.cleanRowCount,
+      rawUnits: String(reconciliation.rawUnits),
+      cleanUnits: String(reconciliation.cleanUnits),
+      structuralCounts: reconciliation.structuralCounts,
+    })),
     warnings: result.warnings.map((w) => ({ type: w.type, profile: w.profile, message: w.message })),
     fileErrors: result.fileErrors,
     listDtInfo: {

@@ -8,19 +8,21 @@ validation (Supervisor/user) — each row's "Validation / detection" column
 records both.
 **Baseline commit:** `5c6482b`. **OFFLINE-2 baseline commit:** `c2e1f93`.
 **v1.3.2 Supervisor Validation Gate: PASS.** The user-controlled update
-baseline is commit `5fbe027`, built on `7dbd4b7`. The Supervisor approved
-the local, uncommitted OBS-1 upload protection and reported PASS for
+feature was introduced at `5fbe027`, built on `7dbd4b7`. The final
+v1.3.2 baseline `1f6ce65` includes the Supervisor-approved OBS-1 upload
+protection. The Supervisor reported PASS for
 MV-01 through MV-11. The
 [final validation record](OFFLINE_TEST_PLAN.md#v132-final-stabilization)
 records the gate. The OFFLINE-2 PASS entries describe the original
 OFFLINE-2 gate.
 
-This register tracks risks specific to the V2 — Offline & PWA Readiness
+This register tracks risks from the V2 — Offline & PWA Readiness
 workstream (`docs/OFFLINE_V2_ROADMAP.md`), now **COMPLETE**. OFFLINE-2
 risks (R-05 through R-13, and the OFFLINE-2-only aspects of R-08/R-09)
 have their code-level mitigation implemented in `service-worker.js`,
 verified by `tests/offline2-service-worker.test.mjs`, and confirmed by
-genuine-browser validation during the PWA OFFLINE REGRESSION GATE.
+genuine-browser validation during the PWA OFFLINE REGRESSION GATE. The
+v1.4.1 gate and remaining limitations are recorded below.
 
 | Risk ID | Risk | Cause | Impact | Likelihood | Severity | Mitigation | Validation / detection | Phase |
 |---|---|---|---|---|---|---|---|---|
@@ -59,6 +61,25 @@ genuine-browser validation during the PWA OFFLINE REGRESSION GATE.
   window was loading. The app reports its own activation timeout and
   offers **Reload to Finish Update** if the worker activates later.
   Reload still requires confirmation.
+
+## v1.4.1 gate and remaining limitations
+
+The Final Supervisor Gate passed for application `1.4.1` based on
+`1f6ce65`, app-shell revision `58c1a059088cb27b`. DI-01 through DI-07 are
+implemented and Supervisor-approved. The operator confirmed manual Supervisor
+validation passed. See the
+[final validation record](OFFLINE_TEST_PLAN.md#v141-final-supervisor-gate).
+
+- The R-21 crossing-navigation availability issue remains unresolved.
+  The R-19 Chromium activation-delay limitation remains recorded above.
+- The v1.4.1 Builder browser record covers local Edge online and after a
+  service-worker-controlled offline reload. Installed PWA windows, the live
+  List DT endpoint, deployed HTTPS, and other browser engines remain outside
+  that Builder verification. The operator supplied the overall manual result.
+- Reconciliation covers the first worksheet of each workbook. Report
+  structure recognition is limited to the documented layouts. Ambiguous
+  source rows or incomplete coverage can block copying until resolved.
+  [Cleaning logic specification](CLEANING_LOGIC_SPEC.md#22-data-integrity-v141-d014)
 
 ## Critical/high-severity risks requiring explicit gate sign-off
 

@@ -1797,6 +1797,7 @@ input:focus-visible,
 .metric-row {
   display: flex;
   justify-content: space-between;
+  gap: 8px;
   padding: 4px 8px;
   background: var(--color-surface-muted);
   border-radius: 4px;
@@ -1807,6 +1808,7 @@ input:focus-visible,
 }
 
 .metric-value {
+  text-align: end;
   font-weight: bold;
   color: var(--color-text);
   font-variant-numeric: tabular-nums;

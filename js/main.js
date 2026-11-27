@@ -147,6 +147,7 @@ async function handleFilesChange(bucketedFiles) {
     return;
   }
 
+  resultPage.setProcessing();
   cleaningOverviewPage.setProcessing(true);
 
   try {

@@ -135,7 +135,20 @@ test("successful drop accepts the file and releases upload activity", async () =
   page.drop([candidate]);
   await waitForOperations([]);
   assert.deepEqual(page.getDayShiftFiles(), [candidate]);
-  assert.deepEqual(changes, [{ files: [{ file: candidate, bucket: "DS" }], activity: [UPLOAD_PROCESSING] }]);
+  assert.deepEqual(changes, [{ files: [{ file: candidate, bucket: "DS", uploadId: "DS-file-1" }], activity: [UPLOAD_PROCESSING] }]);
+});
+
+test("same-named, same-size files uploaded separately retain distinct upload IDs", async () => {
+  const changes = [];
+  const page = mount((files) => changes.push(files));
+  const first = file("same.xlsx");
+  const second = file("same.xlsx");
+  page.select([first]);
+  await waitForOperations([]);
+  page.select([second]);
+  await waitForOperations([]);
+  assert.deepEqual(page.getDayShiftFiles(), [first, second]);
+  assert.deepEqual(changes.at(-1).map(({ uploadId }) => uploadId), ["DS-file-1", "DS-file-2"]);
 });
 
 test("wrong-shift rejection is shown before upload activity is released", async () => {
@@ -191,7 +204,8 @@ test("one batch remains tracked across multiple workbook reads and emits one imp
   assert.deepEqual(changes, []);
   second.release();
   await waitForOperations([]);
-  assert.deepEqual(changes, [[{ file: first.candidate, bucket: "DS" }, { file: second.candidate, bucket: "DS" }]]);
+  assert.deepEqual(changes, [[{ file: first.candidate, bucket: "DS", uploadId: "DS-file-1" },
+    { file: second.candidate, bucket: "DS", uploadId: "DS-file-2" }]]);
 });
 
 test("a completed drop cannot clear another concurrent upload", async () => {

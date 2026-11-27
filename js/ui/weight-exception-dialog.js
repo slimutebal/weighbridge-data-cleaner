@@ -1,7 +1,7 @@
 // Weight-exception confirmation dialog (v1.2.0, §6-8 of the phase spec).
 // Row-scoped only — there is deliberately no "Approve All" entry point
 // anywhere in this module or its callers (see DECISIONS.md D011).
-import { approveException } from "../core/weight-exception-store.js";
+import { approveException, weightExceptionKeyFields } from "../core/weight-exception-store.js";
 import { parseSourceRowId } from "../core/weight-integrity.js";
 import { formatFullDatetime } from "../core/output-formatter.js";
 import { t } from "./i18n.js";
@@ -244,15 +244,11 @@ export function openWeightExceptionDialog({ row, group, groupId, decimalSeparato
     if (!optionBRadio.checked) return;
 
     approveException({
-      groupId,
-      sourceRowId: wi.sourceRowId,
+      ...weightExceptionKeyFields(groupId, row),
       sourceFilename: row._sourceFilename || "",
       worksheetName,
       sourceRowNumber,
       profile: wi.profile || group.profile,
-      grossMinorUnits: wi.grossMinorUnits,
-      tareMinorUnits: wi.tareMinorUnits,
-      recordedNetMinorUnits: wi.recordedNetMinorUnits,
       calculatedNetMinorUnits: wi.calculatedNetMinorUnits,
       differenceMinorUnits: wi.differenceMinorUnits,
       confirmedBy: confirmedByInput.value.trim(),

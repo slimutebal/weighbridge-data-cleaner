@@ -77,6 +77,9 @@ export function buildBlockingSummaryText(validation) {
   if (validation.duplicateNotaCount > 0) {
     items.push(t("blockingSummary.duplicateNota", { count: validation.duplicateNotaCount }));
   }
+  if (validation.integrityIssueCount > 0 || validation.fileIntegrityBlock) {
+    items.push(t("integrity.heading"));
+  }
   if (validation.lostRowCount > 0) {
     items.push(t("blockingSummary.lostRows", { count: validation.lostRowCount }));
   }

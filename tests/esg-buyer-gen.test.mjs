@@ -81,6 +81,9 @@ function joinContractor(dtIdRaw) {
   return { contractor: "SCM", normalizedDtId: String(dtIdRaw).trim() };
 }
 
+const { buildSourceLedger } = await import("../js/core/source-ledger.js");
+const { reconcileFile } = await import("../js/core/reconciliation.js");
+
 function runEsgSingleRow(pileId) {
   const row = [
     "NOTA-GEN-1",
@@ -94,12 +97,15 @@ function runEsgSingleRow(pileId) {
     "L31-21(NI:1.06)",
   ];
   const workbook = { sheets: [{ name: "DATA ORE", rows: [ESG_HEADERS, row] }] };
-  return cleanEsg(workbook, {
+  const ledger = buildSourceLedger(workbook.sheets[0], "ESG", "fixture", "fixture.xlsx");
+  const result = cleanEsg(workbook, {
     joinContractor,
     listDt: [],
+    uploadId: "fixture",
     weightIntegrityConfig: APP_CONFIG.weightIntegrity,
     minimumNetWeightConfig: APP_CONFIG.minimumNetWeight,
   });
+  return { ...result, issues: reconcileFile(ledger, result.cleanRows).issues };
 }
 
 {
@@ -107,8 +113,7 @@ function runEsgSingleRow(pileId) {
   const control = runEsgSingleRow("SCESG-EX-000119");
 
   assert.equal(gen.cleanRows.length, 1, "SCGEN row must be retained");
-  assert.equal(gen.lostRows.length, 0);
-  assert.equal(gen.skippedRows.length, 0);
+  assert.deepEqual(gen.issues, [], "the source ledger reports no losses or other integrity issues");
 
   const row = gen.cleanRows[0];
   assert.equal(row.Buyer, "GEN");

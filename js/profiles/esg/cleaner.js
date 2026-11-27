@@ -3,7 +3,9 @@ import {
   buildHeaderMap,
   sliceBlocks,
 } from "../../core/schema-detector.js";
-import { combineDateAndTime, toDateKey, parseCellDateTime } from "../../core/datetime-utils.js";
+import { getSourceTimestamp, getReportDate, toDateKey } from "../../core/datetime-utils.js";
+import { sourceRowId as getSourceRowId, hasTicket } from "../../core/source-ledger.js";
+import { cleanNet } from "../../core/reconciliation-weight.js";
 import {
   cleanPileId,
   parseSourceGrade,
@@ -31,11 +33,6 @@ const PROFILE_ID = "ESG";
 
 function normalizeRow(row) {
   return row.map((cell) => String(cell ?? "").trim().toUpperCase());
-}
-
-function isParseableNumber(value) {
-  if (value === undefined || value === null || value === "") return false;
-  return !Number.isNaN(Number(value));
 }
 
 // ESG-only KODE ORE parenthesis normalization. A newer ESG source file
@@ -78,10 +75,8 @@ function normalizeEsgSourceSeparators(value) {
   return trimmed;
 }
 
-export function clean(workbook, { joinContractor, listDt, weightIntegrityConfig, minimumNetWeightConfig }) {
+export function clean(workbook, { joinContractor, listDt, weightIntegrityConfig, minimumNetWeightConfig, uploadId }) {
   const cleanRows = [];
-  const lostRows = [];
-  const skippedRows = [];
 
   // Only the first worksheet is treated as detail data. ESG workbooks carry
   // a later summary sheet that must never be scanned for detail blocks
@@ -110,42 +105,17 @@ export function clean(workbook, { joinContractor, listDt, weightIntegrityConfig,
 
     for (let i = dataStart; i < dataEnd; i++) {
       const row = sheet.rows[i];
-      // 1-based Excel row number for this data row (i is a 0-based array
-      // index into sheet.rows) — same sourceRowId shape as HYNC/SLNC
-      // (v1.1.0), used for weight-integrity traceability (§7).
-      const sourceRowId = `${sheet.name}#R${i + 1}`;
-      if (!row || row.length === 0) {
-        skippedRows.push({ rowIndex: i, reason: "blank-row" });
-        continue;
-      }
+      const sourceRowId = getSourceRowId(sheet, i);
+      const notaValue = row[notaColumn];
+      const netRaw = row[netColumn];
+      if (!hasTicket(notaValue)) continue;
 
-      const notaValue = notaColumn !== undefined ? row[notaColumn] : undefined;
-      const hasTicketId =
-        notaValue !== undefined && notaValue !== null && String(notaValue).trim() !== "";
-
-      const netRaw = netColumn !== undefined ? row[netColumn] : undefined;
-      const hasNumericNet = isParseableNumber(netRaw);
-
-      // Header/subtotal/metadata rows in ESG's repeated-block report can carry a
-      // non-blank value in the NO.NOTA/NO. DT columns (a label or a rolled-up
-      // formula total), but never a real TIMBANGAN BERSIH weight. Only treat a
-      // row as a genuine detail-row candidate when both signals are present.
-      const looksLikeDetailRow = hasTicketId && hasNumericNet;
-
-      if (!looksLikeDetailRow) {
-        skippedRows.push({ rowIndex: i, reason: "non-detail-row" });
-        continue;
-      }
-
-      const timestamp = combineDateAndTime(
+      const timestamp = getSourceTimestamp(
         dateColumn !== undefined ? row[dateColumn] : undefined,
         row[timestampColumn]
       );
 
-      if (!timestamp) {
-        lostRows.push({ rowIndex: i, reason: "invalid-datetime" });
-        continue;
-      }
+      if (!timestamp) continue;
 
       // Operational report date comes from TANGGAL (report date), never
       // from JAM TIMBANG ISI's own date — a Night Shift file's row
@@ -155,7 +125,7 @@ export function clean(workbook, { joinContractor, listDt, weightIntegrityConfig,
       // malformed date column can't turn an otherwise-valid row into a
       // lost row.
       const reportDateRaw = dateColumn !== undefined ? row[dateColumn] : undefined;
-      const reportDate = parseCellDateTime(reportDateRaw) || timestamp;
+      const reportDate = getReportDate(reportDateRaw, timestamp);
 
       const pileIdRaw = pileIdColumn !== undefined ? row[pileIdColumn] : "";
       const pileId = cleanPileId(pileIdRaw);
@@ -199,13 +169,14 @@ export function clean(workbook, { joinContractor, listDt, weightIntegrityConfig,
         "NO.NOTA": String(notaValue).trim(),
         Type: deriveType(pileId),
         Buyer: deriveBuyerEsg(pileId),
-        Net: Number(netRaw),
+        Net: cleanNet(netRaw, PROFILE_ID),
         "PILE ID": pileId,
         Source: normalizeEsgSourceSeparators(source),
         Grade: grade,
         Profile: PROFILE_ID,
         _timestamp: timestamp,
         _sourceRowId: sourceRowId,
+        _sourceUploadId: uploadId,
         _weightIntegrity: weightIntegrity,
         _lowNetWeight: lowNetWeight,
         _rawDtId: dtIdRaw,
@@ -213,5 +184,5 @@ export function clean(workbook, { joinContractor, listDt, weightIntegrityConfig,
     }
   });
 
-  return { cleanRows, lostRows, skippedRows };
+  return { cleanRows };
 }

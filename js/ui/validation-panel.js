@@ -1,4 +1,4 @@
-import { formatDecimal } from "../core/output-formatter.js";
+import { formatUnits } from "../core/reconciliation-weight.js";
 import { READINESS } from "../core/readiness.js";
 import { t } from "./i18n.js";
 
@@ -59,6 +59,7 @@ function createHeadlineTile(label, value, extraClass) {
 // section while the detailed metrics list below lives in Validation &
 // Issues — same values either way, never a second computation.
 export function renderHeadlineMetrics(container, validation, decimalSeparator, readiness) {
+  const report = validation.reconciliation;
   const grid = document.createElement("div");
   grid.className = "headline-metrics";
 
@@ -73,24 +74,17 @@ export function renderHeadlineMetrics(container, validation, decimalSeparator, r
     createHeadlineTile(
       t("headline.tonnage"),
       t("headline.rawCleanValue", {
-        raw: formatDecimal(validation.rawTonnage, decimalSeparator),
-        clean: formatDecimal(validation.cleanTonnage, decimalSeparator),
+        raw: formatReconciliationTonnage(report, "raw", decimalSeparator),
+        clean: formatReconciliationTonnage(report, "clean", decimalSeparator),
       })
     )
   );
 
-  // "Zero" here only decides which already-approved semantic color token
-  // this tile shows — it re-derives nothing about validation/readiness.
-  // Rounded the same way formatDecimal() rounds for display (toFixed(2))
-  // so the tile's color always agrees with the exact digits shown, instead
-  // of a raw floating-point value flipping color while still displaying as
-  // "0.00" due to an unrelated rounding artifact.
-  const roundedDifference = Math.round(Number(validation.tonnageDifference) * 100) / 100;
   grid.appendChild(
     createHeadlineTile(
       t("headline.tonnageDifference"),
-      formatDecimal(validation.tonnageDifference, decimalSeparator),
-      roundedDifference === 0 ? "headline-tile-diff-zero" : "headline-tile-diff-nonzero"
+      formatReconciliationTonnage(report, "difference", decimalSeparator),
+      report.differenceUnits === 0n ? "headline-tile-diff-zero" : "headline-tile-diff-nonzero"
     )
   );
 
@@ -122,35 +116,109 @@ function createMetricRow(label, value) {
   return row;
 }
 
-// The detailed metric-rows list (everything below the headline tiles) —
-// exported separately (UI-5B) so it can be placed in the Validation &
-// Issues section while renderHeadlineMetrics above lives in Summary. Same
-// validation object, same values, no recalculation either way.
-export function renderDetailedMetrics(container, validation, decimalSeparator = ".", profile) {
+export function formatReconciliationTonnage(report, side, separator) {
+  const units = report[side + "Units"];
+  if (units !== null) return formatUnits(units, report.precision, separator, side === "difference");
+  const known = report[side + "KnownUnits"];
+  return known === undefined ? t("integrity.unavailable") : t("integrity.incompleteTonnage", {
+    known: formatUnits(known, report.precision, separator),
+  });
+}
+
+function appendTonnageMetrics(wrap, report, separator) {
+  const metrics = [
+    ["validation.rawTonnage", "raw"], ["validation.cleanTonnage", "clean"],
+    ["validation.tonnageDifference", "difference"],
+  ];
+  for (const [label, side] of metrics) {
+    wrap.appendChild(createMetricRow(t(label), formatReconciliationTonnage(report, side, separator)));
+  }
+}
+
+function formatSourceCell(value) {
+  if (value == null || value === "") return t("integrity.blank");
+  if (value instanceof Date && Number.isFinite(value.getTime())) return value.toLocaleString();
+  if (typeof value === "object") return [value.error, value.formula].filter(Boolean).join(" / ");
+  return String(value);
+}
+
+export function renderReconciliation(container, report, separator, { fileLevel = false, issues = report.issues } = {}) {
+  const wrap = document.createElement("div");
+  wrap.className = "validation-metrics";
+  wrap.appendChild(createMetricRow(t("integrity.status"), t("integrity." + report.status)));
+  wrap.appendChild(createMetricRow(t("validation.rawRows"), report.rawRowCount));
+  wrap.appendChild(createMetricRow(t("validation.cleanRows"), report.cleanRowCount));
+  appendTonnageMetrics(wrap, report, separator);
+  if (fileLevel) {
+    for (const [category, count] of Object.entries(report.structuralCounts)) {
+      wrap.appendChild(createMetricRow(t("integrity." + category), count));
+    }
+  }
+
+  const counts = new Map();
+  for (const { code } of report.issues) counts.set(code, (counts.get(code) ?? 0) + 1);
+  for (const [code, count] of counts) {
+    wrap.appendChild(createMetricRow(t("integrity." + code), count));
+  }
+  container.appendChild(wrap);
+  if (issues.length) {
+    const list = document.createElement("ul");
+    list.className = "warning-list";
+    for (const { code, source, output, differenceUnits } of issues) {
+      const item = document.createElement("li");
+      const location = source || output;
+      const evidence = [t("integrity." + code)];
+      if (location) {
+        evidence.unshift(t("integrity.sourceLocation", {
+          file: location.fileName,
+          row: location.sourceRowId ?? t("integrity.unavailable"),
+          id: location.uploadId,
+        }));
+      }
+      if (source && source.reasons) {
+        const reasons = source.reasons.map((reason) => t("integrity.reason." + reason)).join(", ");
+        evidence.push(reasons);
+      }
+      if (source && code === "UNCLASSIFIED_ROW") {
+        evidence.push(source.cells.filter((value) => value != null && value !== "").map(formatSourceCell).join(" | "));
+      } else if (source) {
+        evidence.push(t("integrity.sourceEvidence", {
+          ticket: formatSourceCell(source.ticket), timestamp: formatSourceCell(source.timestampRaw),
+          net: formatSourceCell(source.net),
+        }));
+      }
+      if (output) {
+        evidence.push(t("integrity.outputNet", { net: formatSourceCell(output.net) }));
+      }
+      if (differenceUnits !== undefined) {
+        evidence.push(t("integrity.rowDifference", {
+          net: formatUnits(differenceUnits, report.precision, separator, true),
+        }));
+      }
+      item.textContent = evidence.filter(Boolean).join(" · ");
+      list.appendChild(item);
+    }
+    container.appendChild(list);
+  }
+}
+
+export function renderRunTonnage(container, report, separator) {
+  const wrap = document.createElement("div");
+  wrap.className = "validation-metrics";
+  appendTonnageMetrics(wrap, report, separator);
+  container.appendChild(wrap);
+}
+
+export function renderDetailedMetrics(container, validation, decimalSeparator = ".") {
+  renderReconciliation(container, validation.reconciliation, decimalSeparator);
+  if (validation.fileIntegrityBlock) {
+    const note = document.createElement("p");
+    note.textContent = t("integrity.seeFileIssues");
+    container.appendChild(note);
+  }
   const wrap = document.createElement("div");
   wrap.className = "validation-metrics";
 
-  wrap.appendChild(createMetricRow(t("validation.rawRows"), validation.rawRowCount));
-  wrap.appendChild(createMetricRow(t("validation.cleanRows"), validation.cleanRowCount));
-  if (profile === "ESG") {
-    // Informational only: ESG report/template section boundaries, never a
-    // blocking issue (see computeGroupValidation in validation-engine.js).
-    wrap.appendChild(createMetricRow(t("validation.esgReportGroups"), validation.esgReportGroups));
-  } else {
-    wrap.appendChild(createMetricRow(t("validation.lostRows"), validation.lostRowCount));
-  }
-  wrap.appendChild(
-    createMetricRow(t("validation.rawTonnage"), formatDecimal(validation.rawTonnage, decimalSeparator))
-  );
-  wrap.appendChild(
-    createMetricRow(t("validation.cleanTonnage"), formatDecimal(validation.cleanTonnage, decimalSeparator))
-  );
-  wrap.appendChild(
-    createMetricRow(
-      t("validation.tonnageDifference"),
-      formatDecimal(validation.tonnageDifference, decimalSeparator)
-    )
-  );
   wrap.appendChild(createMetricRow(t("validation.duplicateNota"), validation.duplicateNotaCount));
   wrap.appendChild(createMetricRow(t("validation.missingContractor"), validation.missingContractorCount));
   wrap.appendChild(createMetricRow(t("validation.missingSource"), validation.missingSourceCount));

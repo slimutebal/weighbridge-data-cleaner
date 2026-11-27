@@ -105,6 +105,7 @@ async function cleanRows(rowObjects, { joinContractor = noopJoinContractor } = {
   const result = cleanHync(workbook, {
     joinContractor,
     listDt: null,
+    uploadId: "fixture-upload",
     weightIntegrityConfig: REAL_WEIGHT_CONFIG,
   });
   return result.cleanRows;
@@ -127,6 +128,7 @@ function buildGroupAndValidation(rows, { lostRowsCount = 0, lostRowsDetail = [] 
 function keyFieldsFor(row) {
   const wi = row._weightIntegrity;
   return {
+    sourceUploadId: row._sourceUploadId,
     sourceRowId: wi.sourceRowId,
     grossMinorUnits: wi.grossMinorUnits,
     tareMinorUnits: wi.tareMinorUnits,
@@ -398,6 +400,7 @@ test("L - shift and lost-row non-regression with an approved weight exception", 
   const result = cleanHync(workbook, {
     joinContractor: matchedJoinContractor,
     listDt: null,
+    uploadId: "fixture-upload",
     weightIntegrityConfig: REAL_WEIGHT_CONFIG,
   });
 

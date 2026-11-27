@@ -7,14 +7,54 @@ blocking vs. informational by `js/core/readiness.js`. See
 
 ## Row-level and structural checks
 
-- [ ] Raw row count / clean row count / lost row count reconcile
-      (`rawRowCount = cleanRowCount + lostRowCount`).
+- [ ] Independent raw candidate and actual clean counts agree when every source
+      candidate emits once. Check lost, duplicate, and unexpected emissions separately.
 - [ ] Raw tonnage / clean tonnage / tonnage difference.
 - [ ] Duplicate NO.NOTA rows.
 - [ ] Missing Contractor / Source / Grade rows.
 - [ ] Unmatched DT rows (blocking).
 - [ ] Timestamp window informational rows (never blocking).
 - [ ] PILE ID / Source conflicts.
+
+## v1.4.1 data integrity
+
+**Final Supervisor Gate — PASS.** DI-01 through DI-07 are implemented and
+Supervisor-approved for application `1.4.1`, app-shell revision
+`58c1a059088cb27b`, based on `1f6ce65`. All 50 Node runner entries passed.
+The reference TSVs matched byte for byte and the eight approval-identity
+cases passed. The operator confirmed manual Supervisor validation passed.
+Use the checklist below for repeat validation. The gate result is recorded
+in the [offline test plan](OFFLINE_TEST_PLAN.md#v141-final-supervisor-gate).
+
+- [ ] Verify source row counts and Net directly from the first worksheet.
+  Confirm the file ledger accounts for each inspected Excel row once.
+- [ ] Check the signed Clean − Raw difference, including offsetting changes,
+  a 1 kg HYNC/SLNC discrepancy, and a 0.01 t ESG discrepancy.
+- [ ] Confirm lost and unclassified rows show physical Excel references and
+  source evidence. Repeated headers and recognized subtotals stay informational.
+- [ ] Confirm unknown and malformed recorded weights remain unavailable.
+  Known-weight subtotals are explicitly incomplete and copy stays disabled.
+- [ ] Verify date-owned issues appear once, uncertain dates stay on the file,
+  and same-named uploads remain distinct when their groups merge.
+- [ ] Verify zero-emission files surface evidence and rejected uploads retain
+  the original shift-bucket decision. Exercise Copy All and Copy This Profile
+  with affected and unaffected groups, including after exception approvals.
+- [ ] Compare TSV byte-for-byte with the approved samples, then repeat upload,
+  preview and copy gating after a service-worker-controlled offline reload.
+- [ ] For each approval type, merge two uploads with matching sheet names,
+  physical row numbers, and relevant weight values. Confirm only the first
+  row and verify the second still blocks copy. Confirm the second and revoke
+  the first. Verify the second confirmation remains attached to its row.
+  Repeat with identical filenames and verify a new cleaning run clears both.
+
+The v1.4.1 regression suite uses `1f6ce65` as the v1.3.2 baseline. Historical
+fixture files are retained. Historical parity tests still compare output
+bytes, valid row counts, tonnage, operational readiness and unaffected
+validation counts. The old group-level `skippedRowsCount`, `lostRowsCount`
+and ESG `esgReportGroups` assertions are superseded by exact independent
+file structural counts and reconciled hauling counts. The HYNC direct
+validation checks now supply a source ledger and the upload tests assert the
+stable upload IDs carried through the handoff.
 
 ## Row-level weight integrity checks (v1.1.0, D010)
 

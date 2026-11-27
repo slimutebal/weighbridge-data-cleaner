@@ -8,6 +8,9 @@ import { clean as cleanHync } from "../profiles/hync/cleaner.js";
 import { clean as cleanSlnc } from "../profiles/slnc/cleaner.js";
 import { clean as cleanEsg } from "../profiles/esg/cleaner.js";
 import { trackOperation, OPERATION } from "./operation-activity.js";
+import { buildSourceLedger, detectLedgerProfile } from "./source-ledger.js";
+import { reconcileFile, summarizeReconciliation, summarizeRunTonnage } from "./reconciliation.js";
+import { getGroupKey } from "./group-key.js";
 
 const PROFILE_CLEANERS = [
   { id: "HYNC", clean: cleanHync },
@@ -15,176 +18,126 @@ const PROFILE_CLEANERS = [
   { id: "ESG", clean: cleanEsg },
 ];
 
-// v1.3.2: every cleaning run is registered with operation-activity.js so a
-// user-confirmed application update can never reload mid-run. The wrapper
-// is bookkeeping only — it returns/throws exactly what the untouched
-// implementation below returns/throws.
+// Preflight and cleaning independently inspect the same first-sheet scope.
+export function inspectCleaningFile(workbook, uploadId, cleanerOptions) {
+  const sheet = workbook.sheets[0];
+  const profile = detectLedgerProfile(sheet);
+  if (!profile) return null;
+  const ledger = buildSourceLedger(sheet, profile, uploadId, workbook.fileName);
+  const cleaner = PROFILE_CLEANERS.find(({ id }) => id === profile);
+  let result;
+  let cleaningError;
+  try {
+    result = cleaner.clean(workbook, { ...cleanerOptions, uploadId });
+  } catch (error) {
+    cleaningError = error.message;
+  }
+  if (cleaningError || (!result && !ledger.coverageIssues.length)) {
+    ledger.coverageIssues.push({ code: "INCOMPLETE_SOURCE_COVERAGE", dateKey: null });
+  }
+  const cleanRows = result?.cleanRows ?? [];
+  const facts = reconcileFile(ledger, cleanRows);
+  const reconciliation = summarizeReconciliation(
+    profile, facts.candidates, facts.outputs, facts.issues, ledger.entries
+  );
+  return { ledger, cleanRows, facts, reconciliation, cleaningError };
+}
+
 export function runCleaning(bucketedFiles) {
   return trackOperation(OPERATION.CLEANING, () => runCleaningUntracked(bucketedFiles));
 }
 
 async function runCleaningUntracked(bucketedFiles) {
   const [shiftRules, listDt, appConfig] = await Promise.all([
-    loadShiftRules(),
-    loadListDt(),
-    loadAppConfig(),
+    loadShiftRules(), loadListDt(), loadAppConfig(),
   ]);
-  // Row-level weight integrity (v1.1.0, DECISIONS.md D010) is profile-aware
-  // and config-driven (config/app-config.json "weightIntegrity"), reusing
-  // the same app-config loader the UI shell already uses — see
-  // js/core/weight-integrity.js for the shared validation module.
-  const weightIntegrityConfig = appConfig.weightIntegrity || {};
-  // Low Net Weight Confirmation (v1.3.0) — same config-loading pattern,
-  // config/app-config.json "minimumNetWeight" — see
-  // js/core/net-weight-validation.js.
-  const minimumNetWeightConfig = appConfig.minimumNetWeight || {};
+  const cleanerOptions = {
+    joinContractor, listDt,
+    weightIntegrityConfig: appConfig.weightIntegrity || {},
+    minimumNetWeightConfig: appConfig.minimumNetWeight || {},
+  };
 
-  const warnings = [];
   const fileErrors = [];
+  const files = [];
   const groupMap = new Map();
 
-  for (const { file, bucket } of bucketedFiles) {
+  for (const [index, { file, bucket, uploadId = `run-file-${index + 1}` }] of bucketedFiles.entries()) {
     try {
       const workbook = await readWorkbook(file);
+      const inspected = inspectCleaningFile(workbook, uploadId, cleanerOptions);
+      if (!inspected) throw new Error("Could not detect profile (not HYNC, SLNC, or ESG).");
+      const { ledger, cleanRows, facts, reconciliation, cleaningError } = inspected;
+      const profile = ledger.profile;
+      const fileResult = {
+        uploadId, fileName: file.name, profile, bucket, ledger, reconciliation,
+        unresolvedIssues: [],
+      };
+      files.push(fileResult);
+      if (cleaningError) fileErrors.push({ uploadId, fileName: file.name, profile, message: cleaningError });
 
-      let profileId = null;
-      let result = null;
-      for (const cleaner of PROFILE_CLEANERS) {
-        const attempt = cleaner.clean(workbook, {
-          joinContractor,
-          listDt,
-          weightIntegrityConfig,
-          minimumNetWeightConfig,
-        });
-        if (attempt) {
-          profileId = cleaner.id;
-          result = attempt;
-          break;
-        }
-      }
-
-      if (!result) {
-        fileErrors.push({
-          fileName: file.name,
-          message: "Could not detect profile (not HYNC, SLNC, or ESG).",
-        });
-        continue;
-      }
-
-      if (result.lostRows.length) {
-        if (profileId === "ESG") {
-          // ESG's repeated-block report structure means these are report-
-          // section boundary rows, not discarded hauling records (see
-          // computeGroupValidation in validation-engine.js) — informational,
-          // not a warning.
-          warnings.push({
-            type: "esg-report-groups",
-            fileName: file.name,
-            profile: profileId,
-            message: `${result.lostRows.length} report/template row(s) in "${file.name}" are ESG report-section boundaries, not hauling data, and are shown for information only.`,
-          });
-        } else {
-          warnings.push({
-            type: "lost-rows",
-            fileName: file.name,
-            profile: profileId,
-            message: `${result.lostRows.length} row(s) in "${file.name}" appear to be detail rows but have an invalid or missing timestamp and were excluded.`,
-          });
-        }
-      }
-
-      const skippedRows = result.skippedRows || [];
-      if (skippedRows.length) {
-        warnings.push({
-          type: "skipped-non-detail",
-          fileName: file.name,
-          profile: profileId,
-          message: `${skippedRows.length} non-detail/report row(s) in "${file.name}" were skipped (headers, subtotal, blank, or metadata rows).`,
-        });
-      }
-
-      // Operational grouping is Profile + Date + Declared Bucket (v0.2.0).
-      // Row-level detected shift (IV-1) is still computed and kept on every
-      // row; rows whose detected shift differs from the bucket are not
-      // split into a separate group — they surface as shift warnings within
-      // this same group instead (see computeGroupValidation).
-      const groupKeysTouched = new Set();
-
-      result.cleanRows.forEach((row) => {
-        // Clean output Shift is always the declared bucket (v0.2 pilot fix:
-        // Night Shift Input files must show Shift = NS for every row, even
-        // if a row's own timestamp falls on the DS side of the boundary).
-        // Row-level detected shift is preserved separately in
-        // _detectedShift for Shift Warning Rows / validation / wrong-bucket
-        // use — it must never overwrite the clean output Shift field.
-        row._detectedShift = classifyShift(row._timestamp, profileId, shiftRules);
+      for (const row of cleanRows) {
+        // Shift is the declared bucket. Detected shift remains a row-level note.
+        row._detectedShift = classifyShift(row._timestamp, profile, shiftRules);
         row.Shift = bucket;
-        // Traceability for the weight-exception approval record (v1.2.0,
-        // §9) — a group can merge rows from more than one uploaded file, so
-        // group.sourceFiles alone can't identify which exact file a given
-        // row came from. Internal field only, never part of the output
-        // schema/TSV (same convention as _rawDtId/_timestamp/_sourceRowId).
         row._sourceFilename = file.name;
-
-        const key = `${profileId}|${row.TANGGAL}|${bucket}`;
-        groupKeysTouched.add(key);
+        const key = getGroupKey({ profile, date: row.TANGGAL, bucket });
         if (!groupMap.has(key)) {
           groupMap.set(key, {
-            profile: profileId,
-            date: row.TANGGAL,
-            bucket,
-            rows: [],
-            sourceFiles: new Set(),
-            skippedRowsCount: 0,
-            lostRowsCount: 0,
-            lostRowsDetail: [],
+            profile, date: row.TANGGAL, bucket,
+            rows: [], sourceFiles: new Set(), candidates: [], outputs: [], issues: [],
+            fileIssueIds: new Set(),
           });
         }
         const group = groupMap.get(key);
         group.rows.push(row);
         group.sourceFiles.add(file.name);
-      });
-
-      groupKeysTouched.forEach((key) => {
-        const group = groupMap.get(key);
-        group.skippedRowsCount += skippedRows.length;
-        group.lostRowsCount += result.lostRows.length;
-        // Genuinely lost rows never reach a TANGGAL grouping (parsing
-        // failed before a report date could be derived), so their detail
-        // is attached to every group this file touched — mirrors the
-        // existing lostRowsCount aggregation above, just carrying the
-        // per-row reason/identity alongside the count for auditability.
-        result.lostRows.forEach((lostRow) => {
-          group.lostRowsDetail.push({ ...lostRow, fileName: file.name, profile: profileId });
-        });
-      });
+      }
+      fileResult.facts = facts;
     } catch (error) {
-      fileErrors.push({ fileName: file.name, message: error.message });
+      fileErrors.push({ uploadId, fileName: file.name, message: error.message });
     }
   }
 
-  const groups = Array.from(groupMap.values())
-    .map((group) => {
-      const validation = computeGroupValidation(group);
-      return {
-        profile: group.profile,
-        date: group.date,
-        bucket: group.bucket,
-        rows: group.rows,
-        sourceFiles: Array.from(group.sourceFiles),
-        skippedRowsCount: group.skippedRowsCount,
-        lostRowsCount: group.lostRowsCount,
-        validation,
-        summary: buildGroupSummary(group, validation),
-      };
-    })
-    .sort((a, b) =>
-      `${a.profile}${a.date}${a.bucket}`.localeCompare(`${b.profile}${b.date}${b.bucket}`)
+  // Reconcile each file first, then attribute date-owned facts to real groups.
+  // The file report owns sheet-wide structural counts and unresolved issues.
+  for (const file of files) {
+    const { candidates, outputs, issues } = file.facts;
+    const { profile, bucket } = file;
+    const groupForDate = (date) => date ? groupMap.get(getGroupKey({ profile, bucket, date })) : undefined;
+    for (const row of candidates) groupForDate(row.dateKey)?.candidates.push(row);
+    for (const output of outputs) groupForDate(output.dateKey)?.outputs.push(output);
+    for (const issue of issues) {
+      const group = groupForDate(issue.dateKey);
+      if (group) {
+        group.issues.push(issue);
+      } else {
+        file.unresolvedIssues.push(issue);
+        // A date conflict has known affected groups but only one issue owner.
+        for (const date of [issue.source?.dateKey, issue.output?.dateKey]) {
+          groupForDate(date)?.fileIssueIds.add(file.uploadId);
+        }
+      }
+    }
+    delete file.facts;
+  }
+
+  const groups = Array.from(groupMap.values()).map((group) => {
+    const { profile, date, bucket, rows, sourceFiles } = group;
+    const reconciliation = summarizeReconciliation(
+      profile, group.candidates, group.outputs, group.issues
     );
+    const validation = computeGroupValidation({ ...group, reconciliation });
+    return {
+      profile, date, bucket, rows, sourceFiles: Array.from(sourceFiles),
+      reconciliation, validation, summary: buildGroupSummary(group, validation),
+    };
+  }).sort((a, b) => getGroupKey(a).localeCompare(getGroupKey(b)));
 
   return {
     groups,
-    warnings,
+    files,
+    reconciliationTotals: summarizeRunTonnage(files, fileErrors.length > 0),
+    warnings: [],
     fileErrors,
     listDtInfo: {
       source: listDt.source,

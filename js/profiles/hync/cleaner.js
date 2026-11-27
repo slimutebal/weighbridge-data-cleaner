@@ -2,9 +2,10 @@ import {
   findHeaderRowIndex,
   buildHeaderMap,
   rowContainsMarker,
-  isRowBlank,
 } from "../../core/schema-detector.js";
-import { combineDateAndTime, toDateKey, parseCellDateTime } from "../../core/datetime-utils.js";
+import { getSourceTimestamp, getReportDate, toDateKey } from "../../core/datetime-utils.js";
+import { sourceRowId as getSourceRowId, hasTicket } from "../../core/source-ledger.js";
+import { cleanNet } from "../../core/reconciliation-weight.js";
 import {
   cleanPileId,
   canonicalizeHyncPileId,
@@ -36,7 +37,7 @@ const TIMESTAMP_HEADER = "毛重时间";
 const SPEC_HEADER = "规格";
 const PROFILE_ID = "HYNC";
 
-export function clean(workbook, { joinContractor, listDt, weightIntegrityConfig, minimumNetWeightConfig }) {
+export function clean(workbook, { joinContractor, listDt, weightIntegrityConfig, minimumNetWeightConfig, uploadId }) {
   const cleanRows = [];
   const lostRows = [];
   const skippedRows = [];
@@ -71,10 +72,9 @@ export function clean(workbook, { joinContractor, listDt, weightIntegrityConfig,
   if (!hasMarker) return null;
 
   dataRows.forEach((row, index) => {
-    // 1-based Excel row number for this data row (headerIndex is a 0-based
-    // array index; dataRows[0] is the row immediately below the header).
-    const excelRowNumber = headerIndex + index + 2;
-    const sourceRowId = `${sheet.name}#R${excelRowNumber}`;
+    const rowIndex = headerIndex + index + 1;
+    const excelRowNumber = (sheet.firstExcelRow ?? 1) + rowIndex;
+    const sourceRowId = getSourceRowId(sheet, rowIndex);
 
     // A worksheet's used range can extend past its last real data row
     // (formatting/merged cells reaching far below row 440, for example) —
@@ -82,17 +82,17 @@ export function clean(workbook, { joinContractor, listDt, weightIntegrityConfig,
     // rows carry no data at all and are not detail-row candidates; scoring
     // them against timestamp/ticket-id validity would misreport them as
     // excluded rows even though they were never real source data.
-    if (isRowBlank(row, headerMap)) {
+    if (row.every((cell) => String(cell ?? "").trim() === "")) {
       skippedRows.push({ sourceRowId, rowIndex: excelRowNumber, reason: "blank-row" });
       return;
     }
 
-    const timestamp = combineDateAndTime(
+    const timestamp = getSourceTimestamp(
       dateColumn !== undefined ? row[dateColumn] : undefined,
       row[timestampColumn]
     );
     const serial = serialColumn !== undefined ? row[serialColumn] : undefined;
-    const hasTicketId = serial !== undefined && serial !== null && String(serial).trim() !== "";
+    const hasTicketId = hasTicket(serial);
 
     if (!timestamp || !hasTicketId) {
       lostRows.push({
@@ -110,7 +110,7 @@ export function clean(workbook, { joinContractor, listDt, weightIntegrityConfig,
     // 日期 itself is unparseable, so a malformed date column can't turn an
     // otherwise-valid row into a lost row.
     const reportDateRaw = dateColumn !== undefined ? row[dateColumn] : undefined;
-    const reportDate = parseCellDateTime(reportDateRaw) || timestamp;
+    const reportDate = getReportDate(reportDateRaw, timestamp);
 
     const remark = markerColumn !== -1 ? row[markerColumn] : "";
     // HYNC-only hyphen canonicalization (v1.0.1-predeploy) — see
@@ -118,7 +118,7 @@ export function clean(workbook, { joinContractor, listDt, weightIntegrityConfig,
     // not call this.
     const pileId = canonicalizeHyncPileId(cleanPileId(remark));
     const dtIdRaw = dtIdColumn !== undefined ? row[dtIdColumn] : "";
-    const netRaw = netColumn !== undefined ? row[netColumn] : 0;
+    const netRaw = row[netColumn];
     const spec = specColumn !== undefined ? row[specColumn] : "";
     const { source, grade } = parseSourceGrade(spec);
     const { contractor, normalizedDtId } = joinContractor(dtIdRaw, listDt);
@@ -157,7 +157,7 @@ export function clean(workbook, { joinContractor, listDt, weightIntegrityConfig,
       "NO.NOTA": String(serial).trim(),
       Type: deriveType(pileId),
       Buyer: deriveBuyerHyncSlnc(pileId),
-      Net: Number(netRaw) / 1000,
+      Net: cleanNet(netRaw, PROFILE_ID),
       "PILE ID": pileId,
       Source: source,
       Grade: grade,
@@ -165,6 +165,7 @@ export function clean(workbook, { joinContractor, listDt, weightIntegrityConfig,
       _timestamp: timestamp,
       _rawDtId: dtIdRaw,
       _sourceRowId: sourceRowId,
+      _sourceUploadId: uploadId,
       _weightIntegrity: weightIntegrity,
       _lowNetWeight: lowNetWeight,
     });

@@ -2,14 +2,14 @@ import { createShiftBucket } from "./shift-bucket.js";
 import { t } from "./i18n.js";
 
 export function mountImportPage(container, { onFilesChange } = {}) {
-  let dayFiles = [];
-  let nightFiles = [];
+  let dayEntries = [];
+  let nightEntries = [];
 
   function emitChange() {
     if (!onFilesChange) return;
     const bucketedFiles = [
-      ...dayFiles.map((file) => ({ file, bucket: "DS" })),
-      ...nightFiles.map((file) => ({ file, bucket: "NS" })),
+      ...dayEntries.map(({ file, id }) => ({ file, uploadId: id, bucket: "DS" })),
+      ...nightEntries.map(({ file, id }) => ({ file, uploadId: id, bucket: "NS" })),
     ];
     onFilesChange(bucketedFiles);
   }
@@ -22,8 +22,8 @@ export function mountImportPage(container, { onFilesChange } = {}) {
     labelKey: "import.dayShift",
     hintKey: "import.dayHint",
     bucketId: "DS",
-    onChange: (_bucketId, files) => {
-      dayFiles = files;
+    onChange: (_bucketId, _files, entries) => {
+      dayEntries = entries;
       emitChange();
     },
   });
@@ -33,8 +33,8 @@ export function mountImportPage(container, { onFilesChange } = {}) {
     labelKey: "import.nightShift",
     hintKey: "import.nightHint",
     bucketId: "NS",
-    onChange: (_bucketId, files) => {
-      nightFiles = files;
+    onChange: (_bucketId, _files, entries) => {
+      nightEntries = entries;
       emitChange();
     },
   });
@@ -56,8 +56,8 @@ export function mountImportPage(container, { onFilesChange } = {}) {
     reset: () => {
       dayShiftBucket.reset({ notify: false });
       nightShiftBucket.reset({ notify: false });
-      dayFiles = dayShiftBucket.getFiles();
-      nightFiles = nightShiftBucket.getFiles();
+      dayEntries = [];
+      nightEntries = [];
       emitChange();
     },
   };

@@ -29,6 +29,18 @@ const { rowsToTsv, OUTPUT_COLUMN_ORDER } = await import(
   "file://" + repoRoot + "/js/core/tsv-exporter.js"
 );
 
+const { buildSourceLedger } = await import("../js/core/source-ledger.js");
+const { reconcileFile, summarizeReconciliation } = await import("../js/core/reconciliation.js");
+
+function validateHync(workbook, rows) {
+  const ledger = buildSourceLedger(workbook.sheets[0], "HYNC", "fixture", workbook.fileName);
+  const { candidates, outputs, issues } = reconcileFile(ledger, rows);
+  return computeGroupValidation({
+    profile: "HYNC", bucket: "DS", rows,
+    reconciliation: summarizeReconciliation("HYNC", candidates, outputs, issues),
+  });
+}
+
 function noopJoinContractor() {
   return { contractor: "Unmatched", normalizedDtId: "" };
 }
@@ -98,7 +110,7 @@ function buildWorkbookBuffer(headers, rowObjects, { trailingBlankRows = 0 } = {}
 async function readAndClean(buffer, { fileName = "fixture.xlsx" } = {}) {
   const file = new File([buffer], fileName);
   const workbook = await readWorkbook(file);
-  const result = cleanHync(workbook, { joinContractor: noopJoinContractor, listDt: null });
+  const result = cleanHync(workbook, { joinContractor: noopJoinContractor, listDt: null, uploadId: "fixture" });
   return { workbook, result };
 }
 
@@ -131,17 +143,17 @@ test("A - optional column present, blank padding rows do not become lost rows", 
     ...Array.from({ length: 5 }, (_, i) => buildValidRow(15 + i, { outside: true })),
   ];
   const buffer = buildWorkbookBuffer(FULL_HEADERS, rows, { trailingBlankRows: 20 });
-  const { result } = await readAndClean(buffer);
+  const { workbook, result } = await readAndClean(buffer);
 
   assert.equal(result.cleanRows.length, 20, "all 20 real rows must reach clean output");
   assert.equal(result.lostRows.length, 0, "blank padding rows must not be counted as lost");
   assert.equal(result.skippedRows.length, 20, "blank padding rows must be skipped, not lost");
 
-  const validation = computeGroupValidation({ profile: "HYNC", bucket: "DS", rows: result.cleanRows, lostRowsCount: result.lostRows.length, lostRowsDetail: [] });
+  const validation = validateHync(workbook, result.cleanRows);
   assert.equal(validation.rawRowCount, 20);
   assert.equal(validation.cleanRowCount, 20);
   assert.equal(validation.lostRowCount, 0);
-  assert.equal(validation.tonnageDifference, 0);
+  assert.equal(validation.reconciliation.differenceUnits, 0n);
 });
 
 // --- TEST B: same 20 rows, optional column entirely absent from the source.
@@ -193,20 +205,14 @@ test("D - genuinely invalid timestamp row is excluded exactly once", async () =>
   const buffer = buildWorkbookBuffer(FULL_HEADERS, [...validRows, brokenRow], {
     trailingBlankRows: 5,
   });
-  const { result } = await readAndClean(buffer);
+  const { workbook, result } = await readAndClean(buffer);
 
   assert.equal(result.cleanRows.length, 9);
   assert.equal(result.lostRows.length, 1, "exactly one row must be lost, not zero and not more");
   assert.equal(result.lostRows[0].reason, "invalid-datetime");
   assert.equal(result.skippedRows.length, 5, "trailing blanks stay classified as skipped, not lost");
 
-  const validation = computeGroupValidation({
-    profile: "HYNC",
-    bucket: "DS",
-    rows: result.cleanRows,
-    lostRowsCount: result.lostRows.length,
-    lostRowsDetail: result.lostRows,
-  });
+  const validation = validateHync(workbook, result.cleanRows);
   assert.equal(validation.rawRowCount, 10);
   assert.equal(validation.cleanRowCount, 9);
   assert.equal(validation.lostRowCount, 1);

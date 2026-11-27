@@ -29,25 +29,29 @@ export function getRunId() {
   return currentRunId;
 }
 
-// Binds an approval to the exact run, group, source row, and Recorded
-// Net value it was granted for (§14) — not filename/row-number/NO.NOTA
-// alone. A row whose Recorded Net changes (re-uploaded corrected source,
-// or a different cleaning run) produces a different key and therefore
-// never matches a stale approval; that row correctly reverts to
-// unresolved without any extra invalidation logic (§15 test L).
-function buildApprovalKey({ groupId, sourceRowId, recordedNetMinorUnits }) {
-  return [currentRunId, groupId, sourceRowId, recordedNetMinorUnits].join("::");
+export function lowNetExceptionKeyFields(groupId, row) {
+  const lnw = row._lowNetWeight;
+  return {
+    groupId,
+    sourceUploadId: row._sourceUploadId,
+    sourceRowId: lnw.sourceRowId,
+    recordedNetMinorUnits: lnw.recordedNetMinorUnits,
+  };
 }
 
-// `record` is the full approved-exception structure (§13 of the phase
-// spec): groupId/sourceRowId/recordedNetMinorUnits (the key fields) plus
-// every other audit field (sourceFilename, worksheetName,
-// sourceRowNumber, profile, thresholdMinorUnits, thresholdTonnes,
-// confirmedBy, confirmationReference, notes, confirmedAt). Never mutates
-// the record passed in; stores a shallow copy with the derived
-// key/runId/status.
+// One upload's physical row is unique within the current run and group.
+// Rows without source identity cannot carry approvals.
+function buildApprovalKey({
+  groupId, sourceUploadId, sourceRowId, recordedNetMinorUnits,
+}) {
+  if (!sourceUploadId || !sourceRowId) return null;
+  return JSON.stringify([currentRunId, groupId, sourceUploadId, sourceRowId, recordedNetMinorUnits]);
+}
+
+// Store the complete confirmation and its source evidence in memory.
 export function approveLowNetException(record) {
   const key = buildApprovalKey(record);
+  if (key === null) return null;
   approvals.set(key, {
     ...record,
     runId: currentRunId,
@@ -76,16 +80,9 @@ export function getLowNetApprovalsForGroup(groupId) {
 // only the unresolved/approved split is derived here.
 export function applyLowNetApprovalsToValidation(validation, groupId) {
   const lowNetRows = validation.lowNetWeightRows || [];
-  const approvedCount = lowNetRows.filter((row) => {
-    const lnw = row._lowNetWeight;
-    return Boolean(
-      getLowNetApproval({
-        groupId,
-        sourceRowId: lnw.sourceRowId,
-        recordedNetMinorUnits: lnw.recordedNetMinorUnits,
-      })
-    );
-  }).length;
+  const approvedCount = lowNetRows.filter((row) =>
+    getLowNetApproval(lowNetExceptionKeyFields(groupId, row))
+  ).length;
 
   const totalLowNetCount = validation.lowNetWeightCount || 0;
   const unresolvedLowNetCount = totalLowNetCount - approvedCount;

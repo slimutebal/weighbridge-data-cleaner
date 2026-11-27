@@ -79,7 +79,7 @@
 //     construction.
 
 const CACHE_PREFIX = "weighbridge-cleaner-shell-";
-const CACHE_REVISION = "9033efd97faff138";
+const CACHE_REVISION = "58c1a059088cb27b";
 const CACHE_NAME = CACHE_PREFIX + CACHE_REVISION;
 
 // Fixed, explicit application-shell allowlist. Every entry here is
@@ -109,6 +109,9 @@ const APP_SHELL_URLS = [
   "./js/core/datetime-utils.js",
   "./js/core/decimal-preference.js",
   "./js/core/excel-reader.js",
+  "./js/core/source-ledger.js",
+  "./js/core/reconciliation-weight.js",
+  "./js/core/reconciliation.js",
   "./js/core/group-key.js",
   "./js/core/list-dt-manager.js",
   "./js/core/low-net-weight-store.js",

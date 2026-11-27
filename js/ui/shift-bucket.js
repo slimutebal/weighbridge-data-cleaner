@@ -13,11 +13,7 @@ function isAcceptedFile(file) {
 }
 
 export function createShiftBucket({ id, labelKey, hintKey, bucketId, onChange }) {
-  // Internal state is entries ({ id, file }), not bare File objects (Phase
-  // B) — the id is the stable identity used to remove exactly one uploaded
-  // file even when two entries share the same filename (or name+size).
-  // getFiles()/onChange() still hand callers a plain File[] below, so
-  // import-page.js and main.js need no changes at all.
+  // Every accepted upload keeps its own identity through removal and re-cleaning.
   let entries = [];
   let nextEntrySeq = 0;
 
@@ -30,7 +26,7 @@ export function createShiftBucket({ id, labelKey, hintKey, bucketId, onChange })
   }
 
   function notifyChange() {
-    if (onChange) onChange(bucketId, entries.map((entry) => entry.file));
+    if (onChange) onChange(bucketId, entries.map((entry) => entry.file), entries.slice());
   }
 
   const root = document.createElement("div");
@@ -91,9 +87,9 @@ export function createShiftBucket({ id, labelKey, hintKey, bucketId, onChange })
   // bug/edge-case in this new check can never block the core upload flow —
   // the existing "could not detect profile" path downstream still catches
   // genuinely unreadable files.
-  async function validateOneFile(file) {
+  async function validateOneFile(file, uploadId) {
     try {
-      const detection = await detectFileShift(file);
+      const detection = await detectFileShift(file, uploadId);
       if (!detection.profileDetected) {
         return { accepted: true };
       }
@@ -109,29 +105,24 @@ export function createShiftBucket({ id, labelKey, hintKey, bucketId, onChange })
   }
 
   async function processFiles(fileListLike) {
-    const candidates = Array.from(fileListLike).filter(
-      (file) =>
-        isAcceptedFile(file) &&
-        !entries.some(
-          (entry) => entry.file.name === file.name && entry.file.size === file.size
-        )
-    );
+    const candidates = Array.from(fileListLike).filter(isAcceptedFile);
     if (!candidates.length) return;
 
     const accepted = [];
     const rejections = [];
 
     for (const file of candidates) {
-      const outcome = await validateOneFile(file);
+      const id = makeEntryId();
+      const outcome = await validateOneFile(file, id);
       if (outcome.accepted) {
-        accepted.push(file);
+        accepted.push({ id, file });
       } else {
         rejections.push(outcome);
       }
     }
 
     if (accepted.length) {
-      entries = [...entries, ...accepted.map((file) => ({ id: makeEntryId(), file }))];
+      entries = [...entries, ...accepted];
       refresh();
       // Import page calls handleFilesChange synchronously, and runCleaning
       // registers cleaning before its first await and before this upload ends.

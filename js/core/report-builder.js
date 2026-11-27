@@ -1,3 +1,8 @@
+function addRecordedNet(entry, net) {
+  if (!Number.isFinite(net)) entry.netTotal = null;
+  else if (entry.netTotal !== null) entry.netTotal += net;
+}
+
 function summarizeBy(rows, key) {
   const map = new Map();
 
@@ -8,10 +13,10 @@ function summarizeBy(rows, key) {
     }
     const entry = map.get(groupKey);
     entry.rowCount += 1;
-    entry.netTotal += Number(row.Net) || 0;
+    addRecordedNet(entry, row.Net);
   });
 
-  return Array.from(map.values()).sort((a, b) => b.netTotal - a.netTotal);
+  return Array.from(map.values()).sort((a, b) => (b.netTotal ?? -Infinity) - (a.netTotal ?? -Infinity));
 }
 
 // Sort A-Z by PILE ID, then Source, then Contractor (v0.2.0-prepilot
@@ -50,7 +55,7 @@ function buildOperationalSummary(rows, conflictingPileIds) {
     }
     const entry = map.get(key);
     entry.rowCount += 1;
-    entry.netTotal += Number(row.Net) || 0;
+    addRecordedNet(entry, row.Net);
     if (!row.Grade) entry.missingGrade = true;
   });
 

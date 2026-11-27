@@ -4,13 +4,13 @@ import {
   formatOutputCell,
   extractNumericGrade,
 } from "../core/output-formatter.js";
-import { renderHeadlineMetrics, renderDetailedMetrics } from "./validation-panel.js";
+import { formatReconciliationTonnage, renderHeadlineMetrics, renderDetailedMetrics } from "./validation-panel.js";
 import { computeGroupReadiness } from "../core/readiness.js";
 import { getEffectiveValidation } from "./group-readiness.js";
 import { WEIGHT_ISSUE_CODES, parseSourceRowId } from "../core/weight-integrity.js";
-import { getApproval, revokeException } from "../core/weight-exception-store.js";
+import { getApproval, revokeException, weightExceptionKeyFields } from "../core/weight-exception-store.js";
 import { openWeightExceptionDialog } from "./weight-exception-dialog.js";
-import { getLowNetApproval, revokeLowNetException } from "../core/low-net-weight-store.js";
+import { getLowNetApproval, revokeLowNetException, lowNetExceptionKeyFields } from "../core/low-net-weight-store.js";
 import { openLowNetWeightDialog } from "./low-net-weight-dialog.js";
 import { OUTPUT_COLUMN_ORDER } from "../core/tsv-exporter.js";
 import { getGroupKey } from "../core/group-key.js";
@@ -68,6 +68,7 @@ const BLOCKING_CATEGORY_KEY = {
   duplicateNota: "blocking.duplicateNota",
   pileIdSourceConflict: "blocking.pileIdSourceConflict",
   lostRows: "blocking.lostRows",
+  dataIntegrity: "integrity.heading",
 };
 
 // Maps each weight-integrity issue code (js/core/weight-integrity.js) to
@@ -169,7 +170,7 @@ function renderSummaryTable(
     [
       formatKey(entry.key),
       String(entry.rowCount),
-      formatDecimal(entry.netTotal, decimalSeparator),
+      entry.netTotal === null ? t("integrity.unavailable") : formatDecimal(entry.netTotal, decimalSeparator),
     ].forEach((text, index) => {
       const td = document.createElement("td");
       td.textContent = text;
@@ -236,7 +237,7 @@ function renderOperationalSummary(container, entries, decimalSeparator) {
       entry.source || t("profile.blank"),
       entry.contractor || t("profile.blank"),
       String(entry.rowCount),
-      formatDecimal(entry.netTotal, decimalSeparator),
+      entry.netTotal === null ? t("integrity.unavailable") : formatDecimal(entry.netTotal, decimalSeparator),
       entry.remark || "",
     ].forEach((text, index) => {
       const td = document.createElement("td");
@@ -251,15 +252,6 @@ function renderOperationalSummary(container, entries, decimalSeparator) {
   wrap.appendChild(table);
   container.appendChild(wrap);
   attachTableScrollIndicators(wrap);
-}
-
-function weightIntegrityKeyFields(wi) {
-  return {
-    sourceRowId: wi.sourceRowId,
-    grossMinorUnits: wi.grossMinorUnits,
-    tareMinorUnits: wi.tareMinorUnits,
-    recordedNetMinorUnits: wi.recordedNetMinorUnits,
-  };
 }
 
 function createResolutionSummary(effectiveValidation) {
@@ -296,12 +288,13 @@ function buildResolutionCells(row, group, groupId, decimalSeparator, onChanged) 
   const statusTd = document.createElement("td");
   const actionTd = document.createElement("td");
 
-  if (wi.issueCode !== WEIGHT_ISSUE_CODES.WEIGHT_CALCULATION_MISMATCH) {
+  if (row.Net === null || wi.issueCode !== WEIGHT_ISSUE_CODES.WEIGHT_CALCULATION_MISMATCH) {
     statusTd.textContent = t("profile.weightIntegrityNotApplicable");
     return [statusTd, actionTd];
   }
 
-  const approval = getApproval({ groupId, ...weightIntegrityKeyFields(wi) });
+  const keyFields = weightExceptionKeyFields(groupId, row);
+  const approval = getApproval(keyFields);
 
   if (approval) {
     const statusWrap = document.createElement("div");
@@ -324,7 +317,7 @@ function buildResolutionCells(row, group, groupId, decimalSeparator, onChanged) 
     revokeBtn.className = "btn-secondary";
     revokeBtn.textContent = t("weightException.revoke");
     revokeBtn.addEventListener("click", () => {
-      revokeException({ groupId, ...weightIntegrityKeyFields(wi) });
+      revokeException(keyFields);
       if (onChanged) onChanged();
     });
     actionTd.appendChild(revokeBtn);
@@ -431,9 +424,9 @@ function renderWeightIntegrityIssues(container, group, decimalSeparator, groupId
       String(row["PILE ID"] ?? ""),
       formatWeightMinorUnits(wi.grossMinorUnits, wi.decimalPlaces, wi.sourceUnit, decimalSeparator),
       formatWeightMinorUnits(wi.tareMinorUnits, wi.decimalPlaces, wi.sourceUnit, decimalSeparator),
-      formatWeightMinorUnits(wi.recordedNetMinorUnits, wi.decimalPlaces, wi.sourceUnit, decimalSeparator),
+      row.Net === null ? t("integrity.unavailable") : formatWeightMinorUnits(wi.recordedNetMinorUnits, wi.decimalPlaces, wi.sourceUnit, decimalSeparator),
       formatWeightMinorUnits(wi.calculatedNetMinorUnits, wi.decimalPlaces, wi.sourceUnit, decimalSeparator),
-      formatSignedWeightMinorUnits(wi.differenceMinorUnits, wi.decimalPlaces, wi.sourceUnit, decimalSeparator),
+      row.Net === null ? t("integrity.unavailable") : formatSignedWeightMinorUnits(wi.differenceMinorUnits, wi.decimalPlaces, wi.sourceUnit, decimalSeparator),
       t(WEIGHT_ISSUE_LABEL_KEY[wi.issueCode] || wi.issueCode),
     ].forEach((text) => {
       const td = document.createElement("td");
@@ -450,13 +443,6 @@ function renderWeightIntegrityIssues(container, group, decimalSeparator, groupId
 
   details.appendChild(body);
   container.appendChild(details);
-}
-
-function lowNetWeightKeyFields(lnw) {
-  return {
-    sourceRowId: lnw.sourceRowId,
-    recordedNetMinorUnits: lnw.recordedNetMinorUnits,
-  };
 }
 
 function createLowNetResolutionSummary(effectiveValidation) {
@@ -488,11 +474,16 @@ function createLowNetResolutionSummary(effectiveValidation) {
 // ever contains rows with issueCode === LOW_NET_WEIGHT), unlike the
 // weight-integrity table, which also carries non-actionable issue types.
 function buildLowNetResolutionCells(row, group, groupId, decimalSeparator, onChanged) {
-  const lnw = row._lowNetWeight;
   const statusTd = document.createElement("td");
   const actionTd = document.createElement("td");
 
-  const approval = getLowNetApproval({ groupId, ...lowNetWeightKeyFields(lnw) });
+  if (row.Net === null) {
+    statusTd.textContent = t("profile.weightIntegrityNotApplicable");
+    return [statusTd, actionTd];
+  }
+
+  const keyFields = lowNetExceptionKeyFields(groupId, row);
+  const approval = getLowNetApproval(keyFields);
 
   if (approval) {
     const statusWrap = document.createElement("div");
@@ -515,7 +506,7 @@ function buildLowNetResolutionCells(row, group, groupId, decimalSeparator, onCha
     revokeBtn.className = "btn-secondary";
     revokeBtn.textContent = t("weightException.revoke");
     revokeBtn.addEventListener("click", () => {
-      revokeLowNetException({ groupId, ...lowNetWeightKeyFields(lnw) });
+      revokeLowNetException(keyFields);
       if (onChanged) onChanged();
     });
     actionTd.appendChild(revokeBtn);
@@ -612,9 +603,9 @@ function renderLowNetWeightIssues(container, group, decimalSeparator, groupId, e
       String(row["NO. DT"] ?? ""),
       row.Datetime instanceof Date ? formatFullDatetime(row.Datetime) : "",
       String(row["PILE ID"] ?? ""),
-      formatWeightMinorUnits(lnw.recordedNetMinorUnits, lnw.decimalPlaces, lnw.sourceUnit, decimalSeparator),
+      row.Net === null ? t("integrity.unavailable") : formatWeightMinorUnits(lnw.recordedNetMinorUnits, lnw.decimalPlaces, lnw.sourceUnit, decimalSeparator),
       formatWeightMinorUnits(lnw.thresholdMinorUnits, lnw.decimalPlaces, lnw.sourceUnit, decimalSeparator),
-      formatWeightMinorUnits(lnw.belowThresholdMinorUnits, lnw.decimalPlaces, lnw.sourceUnit, decimalSeparator),
+      row.Net === null ? t("integrity.unavailable") : formatWeightMinorUnits(lnw.belowThresholdMinorUnits, lnw.decimalPlaces, lnw.sourceUnit, decimalSeparator),
     ].forEach((text) => {
       const td = document.createElement("td");
       td.textContent = text;
@@ -702,7 +693,9 @@ function renderBlockingCategory(container, category) {
   if (!category.rows || !category.rows.length) {
     const note = document.createElement("p");
     note.className = "placeholder-text";
-    note.textContent = t("profile.blockingCategoryNoRows");
+    note.textContent = t(category.key === "lostRows" || category.key === "dataIntegrity"
+      ? "integrity.seeValidation"
+      : "profile.blockingCategoryNoRows");
     wrap.appendChild(note);
     container.appendChild(wrap);
     return;
@@ -954,16 +947,17 @@ function buildSelectedGroupHeader(group, readiness, effectiveValidation, decimal
 
   const tonnageMetric = document.createElement("span");
   tonnageMetric.className = "selected-group-header-metric";
-  tonnageMetric.textContent = t("profile.tonnageValue", {
-    value: formatDecimal(effectiveValidation.cleanTonnage, decimalSeparator),
-  });
+  const report = group.reconciliation;
+  const clean = formatReconciliationTonnage(report, "clean", decimalSeparator);
+  tonnageMetric.textContent = report.cleanUnits === null ? clean : t("profile.tonnageValue", { value: clean });
   metrics.appendChild(tonnageMetric);
 
   const differenceMetric = document.createElement("span");
   differenceMetric.className = "selected-group-header-metric";
-  differenceMetric.textContent = t("profile.differenceValue", {
-    value: formatDecimal(effectiveValidation.tonnageDifference, decimalSeparator),
-  });
+  const difference = formatReconciliationTonnage(report, "difference", decimalSeparator);
+  differenceMetric.textContent = report.differenceUnits === null
+    ? t("integrity.unavailableDifference")
+    : t("profile.differenceValue", { value: difference });
   metrics.appendChild(differenceMetric);
 
   wrap.appendChild(metrics);
@@ -1088,7 +1082,7 @@ function renderValidationIssuesSection(
   const validationHeading = document.createElement("h4");
   validationHeading.textContent = t("validation.title");
   container.appendChild(validationHeading);
-  renderDetailedMetrics(container, effectiveValidation, decimalSeparator, group.profile);
+  renderDetailedMetrics(container, effectiveValidation, decimalSeparator);
 
   renderShiftWarningRows(container, group);
 

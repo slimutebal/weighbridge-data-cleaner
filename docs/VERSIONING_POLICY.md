@@ -1,24 +1,29 @@
 # Versioning Policy
 
-**Document status:** v1.3.2 Supervisor Validation Gate PASS.
-**Current baseline:** `5fbe027`.
+**Document status:** v1.4.1 Final Supervisor Gate PASS. Manual commit and push pending.
+**Current baseline:** `1f6ce65`.
 
 This policy governs application versioning, phase naming, and status
 reporting. Sections 0–2 preserve the V2-0 audit and its resolution.
 Section 3 defines the current policy.
 
-## 0a. Current status — v1.3.2
+## 0a. Current status
 
 Commit `7dbd4b7` recorded application version `1.3.1`. Commit
-`5fbe027` is the v1.3.2 baseline for user-controlled application updates.
+`5fbe027` added v1.3.2 user-controlled application updates. Commit
+`1f6ce65` finalized v1.3.2 and incorporated the approved OBS-1 correction.
 
 | Item | Value |
 |---|---|
 | Latest Git-tagged release in the repository record | `v1.0.3` |
-| Application version at HEAD and in the working tree | `1.3.2`, read from `config/app-config.json` |
-| Git tag corresponding to `1.3.1` or `1.3.2` | None in the local repository |
-| OBS-1 correction | Approved by the Supervisor. Local and uncommitted, with no push, tag, release, or deployment. |
+| Application version at HEAD | `1.3.2` at `1f6ce65` |
+| Application version in the working tree | `1.4.1`, read from `config/app-config.json` |
+| Working-tree `CACHE_REVISION` | `58c1a059088cb27b`, verified against the computed app-shell fingerprint |
+| Git tag corresponding to `1.3.1`, `1.3.2`, or `1.4.1` | None in the local repository |
+| OBS-1 correction | Approved by the Supervisor and included in the v1.3.2 baseline. |
 | v1.3.2 Supervisor Validation Gate | PASS. The Supervisor reported MV-01 through MV-11 as PASS. |
+| v1.4.1 Final Supervisor Gate | PASS. DI-01 through DI-07 approved. Manual validation PASS confirmed by the operator. [Validation record](OFFLINE_TEST_PLAN.md#v141-final-supervisor-gate) |
+| v1.4.1 repository state | Approved working tree. Manual commit and push pending. |
 
 The header and Settings → Application Update show the running version
 from the `config/app-config.json` the window loaded. When offline, the
@@ -187,7 +192,7 @@ omitted entirely, consistent with `loadAppConfig()`'s existing fallback to
 hardcoded value in its place.
 
 The header subtitle (`#app-version-subtitle`) displays the app's
-version prefixed with `v`, currently `v1.3.2`. Phase descriptions
+version prefixed with `v`, currently `v1.4.1` in the working tree. Phase descriptions
 belong in the roadmap. The update panel reads the running version from
 the same config and displays a waiting version only when reported by
 the waiting service worker.

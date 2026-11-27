@@ -62,12 +62,10 @@ const baseByKey = new Map(baseline.groups.map((g) => [groupKey(g), g]));
 const resultByKey = new Map(result.groups.map((g) => [groupKey(g), g]));
 
 for (const [key, bGroup] of baseByKey) {
-  test(`${key}: rows/tonnage/skipped/lost counts identical`, () => {
+  test(`${key}: rows/tonnage identical`, () => {
     const rGroup = resultByKey.get(key);
     assert.equal(rGroup.rowCount, bGroup.rowCount, "row count must be identical");
     assert.equal(rGroup.netTotal, bGroup.netTotal, "net tonnage must be identical");
-    assert.equal(rGroup.skippedRowsCount, bGroup.skippedRowsCount);
-    assert.equal(rGroup.lostRowsCount, bGroup.lostRowsCount);
   });
 
   test(`${key}: every non-Contractor validation count identical`, () => {
@@ -75,7 +73,7 @@ for (const [key, bGroup] of baseByKey) {
     const v1 = bGroup.validation;
     const v2 = rGroup.validation;
     const mustMatchKeys = Object.keys(v1).filter(
-      (k) => k !== "unmatchedDtCount" && k !== "missingContractorCount"
+      (k) => k !== "unmatchedDtCount" && k !== "missingContractorCount" && k !== "esgReportGroups"
     );
     mustMatchKeys.forEach((k) => {
       assert.equal(v2[k], v1[k], `validation.${k} must be identical (baseline ${v1[k]}, now ${v2[k]})`);
@@ -146,6 +144,28 @@ for (const [key, bGroup] of baseByKey) {
     );
   });
 }
+
+// v1.4.1 moves structural diagnostics to the file ledger. Assert the
+// independently counted workbook categories in place of the legacy counters.
+test("file-owned structure and exact recorded Net match the reference workbooks", () => {
+  const expected = {
+    ESG: [224, "1054746", 12, 6, 42, 22],
+    HYNC: [337, "14421190", 1, 0, 0, 0],
+    SLNC: [109, "4776330", 1, 0, 0, 0],
+  };
+  assert.equal(result.files.length, Object.keys(expected).length);
+  for (const file of result.files) {
+    const [rows, net, headers, subtotals, metadata, blank] = expected[file.profile];
+    assert.equal(file.status, "RECONCILED");
+    assert.equal(file.rawRows, rows);
+    assert.equal(file.cleanRows, rows);
+    assert.equal(file.rawUnits, net);
+    assert.equal(file.cleanUnits, net);
+    assert.deepEqual(file.structuralCounts, {
+      REPORT_HEADER: headers, REPORT_SUBTOTAL: subtotals, METADATA_ROW: metadata, BLANK_ROW: blank,
+    });
+  }
+});
 
 let failed = 0;
 for (const { name, fn } of results) {

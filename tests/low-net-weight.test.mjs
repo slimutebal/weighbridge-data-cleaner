@@ -257,6 +257,7 @@ async function readAndClean(cleanFn, buffer, { joinContractor = noopJoinContract
   const result = cleanFn(workbook, {
     joinContractor,
     listDt: null,
+    uploadId: "fixture-upload",
     weightIntegrityConfig: REAL_WEIGHT_CONFIG,
     minimumNetWeightConfig: REAL_MIN_NET_CONFIG,
   });
@@ -326,7 +327,11 @@ function buildGroupAndValidation(rows, profile, { lostRowsCount = 0, lostRowsDet
 
 function lowNetKeyFieldsFor(row) {
   const lnw = row._lowNetWeight;
-  return { sourceRowId: lnw.sourceRowId, recordedNetMinorUnits: lnw.recordedNetMinorUnits };
+  return {
+    sourceUploadId: row._sourceUploadId,
+    sourceRowId: lnw.sourceRowId,
+    recordedNetMinorUnits: lnw.recordedNetMinorUnits,
+  };
 }
 
 function approveRow(groupId, row, overrides = {}) {

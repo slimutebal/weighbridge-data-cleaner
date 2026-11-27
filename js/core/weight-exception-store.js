@@ -26,25 +26,31 @@ export function getRunId() {
   return currentRunId;
 }
 
-// Binds an approval to the exact run, group, source row, and weight
-// values it was granted for (§10) — not filename/row-number/NO.NOTA
-// alone. A row whose Gross, Tare, or Recorded Net changes (re-uploaded
-// corrected source, or a different cleaning run) produces a different
-// key and therefore never matches a stale approval; that row correctly
-// reverts to unresolved without any extra invalidation logic.
-function buildApprovalKey({ groupId, sourceRowId, grossMinorUnits, tareMinorUnits, recordedNetMinorUnits }) {
-  return [currentRunId, groupId, sourceRowId, grossMinorUnits, tareMinorUnits, recordedNetMinorUnits].join("::");
+export function weightExceptionKeyFields(groupId, row) {
+  const wi = row._weightIntegrity;
+  return {
+    groupId,
+    sourceUploadId: row._sourceUploadId,
+    sourceRowId: wi.sourceRowId,
+    grossMinorUnits: wi.grossMinorUnits,
+    tareMinorUnits: wi.tareMinorUnits,
+    recordedNetMinorUnits: wi.recordedNetMinorUnits,
+  };
 }
 
-// `record` is the full approved-exception structure (§9 of the phase
-// spec): groupId/sourceRowId/grossMinorUnits/tareMinorUnits/
-// recordedNetMinorUnits (the key fields) plus every other audit field
-// (sourceFilename, worksheetName, sourceRowNumber, profile,
-// calculatedNetMinorUnits, differenceMinorUnits, confirmedBy,
-// confirmationReference, notes, confirmedAt). Never mutates the record
-// passed in; stores a shallow copy with the derived key/runId/status.
+// One upload's physical row is unique within the current run and group.
+// Rows without source identity cannot carry approvals.
+function buildApprovalKey({
+  groupId, sourceUploadId, sourceRowId, grossMinorUnits, tareMinorUnits, recordedNetMinorUnits,
+}) {
+  if (!sourceUploadId || !sourceRowId) return null;
+  return JSON.stringify([currentRunId, groupId, sourceUploadId, sourceRowId, grossMinorUnits, tareMinorUnits, recordedNetMinorUnits]);
+}
+
+// Store the complete confirmation and its source evidence in memory.
 export function approveException(record) {
   const key = buildApprovalKey(record);
+  if (key === null) return null;
   approvals.set(key, {
     ...record,
     runId: currentRunId,
@@ -77,18 +83,9 @@ export function getApprovalsForGroup(groupId) {
 // blocking, unaffected by this subtraction.
 export function applyApprovalsToValidation(validation, groupId) {
   const mismatchRows = validation.weightMismatchRows || [];
-  const approvedCount = mismatchRows.filter((row) => {
-    const wi = row._weightIntegrity;
-    return Boolean(
-      getApproval({
-        groupId,
-        sourceRowId: wi.sourceRowId,
-        grossMinorUnits: wi.grossMinorUnits,
-        tareMinorUnits: wi.tareMinorUnits,
-        recordedNetMinorUnits: wi.recordedNetMinorUnits,
-      })
-    );
-  }).length;
+  const approvedCount = mismatchRows.filter((row) =>
+    getApproval(weightExceptionKeyFields(groupId, row))
+  ).length;
 
   const totalWeightMismatchCount = validation.weightMismatchCount;
   const unresolvedWeightMismatchCount = totalWeightMismatchCount - approvedCount;

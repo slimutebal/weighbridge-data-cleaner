@@ -8,13 +8,12 @@ See `docs/INFRASTRUCTURE_BLUEPRINT.md` for the confirmed infrastructure referenc
 
 **Status:** the v0.2 Operational Pilot passed
 (`docs/PILOT_VALIDATION_LOG.md`). Latest tagged release: **`v1.0.3`**.
-The application version is **`1.3.2`** in the committed baseline
-`5fbe027` and in the working tree. The Supervisor Validation Gate
-**passed** and the Supervisor approved OBS-1 upload protection. The
-OBS-1 correction remains local and uncommitted, with no push, tag, release,
-or deployment. Use remains controlled. See the
-[versioning policy](docs/VERSIONING_POLICY.md) for repository status and
-the [development roadmap](docs/DEVELOPMENT_ROADMAP.md) for approved scope.
+The **1.4.1** Data Integrity working tree passed the Final Supervisor Gate.
+DI-01 through DI-07 are implemented and Supervisor-approved. Manual commit
+and push are pending. The committed v1.3.2 baseline `1f6ce65` includes the
+Supervisor-approved OBS-1 upload protection.
+See the [versioning policy](docs/VERSIONING_POLICY.md) and
+[development roadmap](docs/DEVELOPMENT_ROADMAP.md).
 
 The historical **V2 — Offline & PWA Readiness** workstream is
 **complete**. "V2" is a workstream label only — it does
@@ -268,8 +267,9 @@ yourself at any time (e.g. after editing List DT elsewhere).
 **Cleaning Results** is organized as an **Overview** page plus one page per
 detected profile — only HYNC / SLNC / ESG pages that actually have uploaded
 files appear. The Overview page shows a summary table (rows, net tonnage,
-missing Contractor/Source/Grade counts, shift warning count, skipped-row
-count) per Profile + Date + Bucket group. The bottom action bar's **Copy
+missing Contractor/Source/Grade counts and shift warning count) per
+Profile + Date + Bucket group, along with file-level reconciliation.
+The bottom action bar's **Copy
 All Groups** copies every profile's rows at once, from any tab.
 
 Each profile page shows, per Profile + Date + Bucket group: a validation
@@ -397,6 +397,28 @@ NO. DT, and every copied/exported TSV column name and value are identical
 regardless of the selected language. Selecting Indonesian does not change
 the Excel Decimal Format preference (and vice versa) — language and decimal
 format are independent settings.
+
+## Data reconciliation (v1.4.1)
+
+Cleaning Overview shows the file reports, signed run difference, and unresolved
+file issues. Each group's Validation & Issues shows independent source and clean
+row counts, exact recorded-Net totals, and reconciled source row references.
+The difference is **Clean Tonnage − Raw Tonnage**. KG-based profiles show three
+tonne decimals and ESG shows two. Unavailable totals show a labelled incomplete
+known-weight subtotal.
+
+A lost or unclassified row, incomplete coverage, duplicate or unexpected
+emission, or unavailable or changed recorded Net blocks copying in the affected
+scope. A finding without a group stays on its file and blocks copy for that
+profile and Copy All Groups. Detected files without emissions are reported,
+including those rejected at shift preflight. The classification and status
+rules are in the [cleaning specification](docs/CLEANING_LOGIC_SPEC.md#22-data-integrity-v141-d014).
+
+For app-shell revision `58c1a059088cb27b`, all 50 Node runner entries passed.
+The HYNC, SLNC, and ESG reference TSVs match the `1f6ce65` captures byte for
+byte. Weight-exception and low-Net approvals are isolated by upload instance.
+The operator confirmed that manual Supervisor validation passed. See the
+[final validation record](docs/OFFLINE_TEST_PLAN.md#v141-final-supervisor-gate).
 
 ## Application updates (v1.3.2)
 
@@ -900,14 +922,11 @@ Storage; they remain in-memory/session-scoped exactly as before OFFLINE-2.
   baselines (see `docs/OFFLINE_TEST_PLAN.md`); this supplements, rather
   than replaces, the separate/manual validation against
   `docs/LEGACY_PARITY_PROFILE.md`.
-- If a single uploaded file's report-date column (日期 / TANGGAL) itself
-  holds more than one distinct value across its rows — a genuinely unusual
-  file, not the normal case of row timestamps crossing midnight, which no
-  longer causes a split — its skipped-row and lost-row counts (Overview
-  page) are attributed in full to every Profile + Date + Bucket group that
-  file contributes rows to, rather than split proportionally. Row-level
-  data and tonnage are unaffected; only these two informational counts can
-  double-count in that edge case.
+- For files with multiple report dates, reconciliation attributes each
+  date-owned issue to its matching Profile + Date + Bucket group once.
+  Unattributed issues and structural counts stay with the file. Group
+  ownership follows the report date when it is available, including when
+  a row timestamp crosses midnight.
 - The List DT Google Sheet endpoint is expected to support the
   `appendListDt` action with the bucketed appended/updated_blank/
   duplicate_skipped/conflicts/errors response (see "Local pending sync and

@@ -176,7 +176,8 @@ Type, Buyer, Net, PILE ID, Source, Grade, Profile
 ## 7. HYNC Pipeline
 
 ```text
-1. Read workbook, locate sheet 过磅明细.
+1. Read the workbook's first worksheet. Identify detail by the Chinese
+   header and profile markers (§22).
 2. Read Chinese headers and map to raw fields:
      流水号 → SerialNo, 车号 → DtIdRaw, 货名 → Material,
      发货单位 → Shipper, 毛重 → GrossWeightKg, 皮重 → TareWeightKg,
@@ -186,8 +187,9 @@ Type, Buyer, Net, PILE ID, Source, Grade, Profile
 3. Confirm HYNC by checking 备注 / PILE ID contains "SCHY".
    If not present, do not run this pipeline — fall through to detection
    as SLNC or Unknown.
-4. Filter valid rows (parseable WeighInDatetime and non-blank ticket
-   identity). Excluded rows are counted as lost rows, not dropped silently.
+4. Classify source rows before filtering (§22). A parseable WeighInDatetime
+   and usable ticket identity allow a hauling candidate to appear in the
+   clean preview. Record candidates without a matching emission as lost.
 5. parseDateTime(毛重时间) → Datetime, Date.
 6. classifyShift(Datetime, HYNC shift window) → row-level Shift
    (improved validation, §12).
@@ -235,9 +237,9 @@ goes through cleanPileId() only, same as before.
 ## 9. ESG Pipeline
 
 ```text
-1. Read workbook. Locate the ESG sheet by header signature (TIMBANGAN ISI,
-   TIMBANGAN KOSONG, TIMBANGAN BERSIH), not by fixed sheet name — the
-   sheet name is date-dependent (e.g. "DATA ORE 16 MEI 2026").
+1. Read the workbook's first worksheet. Identify ESG detail by its header
+   signature (including TIMBANGAN ISI, TIMBANGAN KOSONG, and TIMBANGAN
+   BERSIH). The worksheet name can vary with the report date.
 2. Treat the sheet as a repeated header/detail block report:
      - scan for repeated header rows matching the ESG header signature;
      - for each block, read the detail rows that follow until the next
@@ -249,11 +251,11 @@ goes through cleanPileId() only, same as before.
      TIMBANGAN ISI, TIMBANGAN KOSONG, TIMBANGAN BERSIH,
      JAM TIMBANG ISI, JAM TIMBANG KOSONG, LOKASI DUMPING,
      TANGGAL, PILE ID, KODE ORE.
-4. Filter valid detail rows: rows with a usable NO.NOTA and a parseable
-   JAM TIMBANG ISI. Header/subtotal/blank rows within a block are
-   excluded and counted as lost rows if they were not genuine detail
-   rows to begin with (they are not "rows" in the parity row count and
-   must not be double-counted).
+4. Classify source rows before filtering (§22). A usable NO.NOTA and
+   timestamp allow a hauling candidate to appear in the clean preview.
+   Recognized headers, subtotals, metadata, and blank rows are accounted
+   for as structural rows. Lost hauling rows are candidates without a
+   matching emission.
 5. parseDateTime(TANGGAL + JAM TIMBANG ISI) → Datetime, Date.
 6. classifyShift(Datetime, ESG shift window) → row-level Shift (improved
    validation, §12). Separately compute legacyShift per file per §11.
@@ -486,8 +488,8 @@ IV-5  Unmatched DT rows are reported with enough detail (raw NO. DT,
       normalized form attempted, row reference) to be actionable, not
       just counted.
 
-IV-6  Invalid Date/Time rows are reported explicitly as their own issue
-      table, distinct from "lost rows" caused by other filtering.
+IV-6  Candidate rows with an invalid date/time are reported with the
+      physical source row reference and reason under lost hauling rows (§22).
 
 IV-7  Clean output "Shift" (v0.2 pilot fix) is always the group's
       declared operational bucket (Profile + Date + Declared Bucket, as
@@ -517,7 +519,7 @@ For each Cleaning Group, the validation engine must compute:
 ```text
 raw row count
 clean row count
-lost row count                 (raw - clean, with reasons)
+lost row count                 (source candidates with no matching emission; §22)
 duplicate NO.NOTA count
 missing contractor count       (Contractor == "Unmatched")
 missing grade count
@@ -588,8 +590,8 @@ defined in §7–§9 must reconcile to:
 
 ```text
 Profile | Valid rows | Raw tonnage  | Legacy shift
-HYNC    | 337        | 14,421.19 t  | DS
-SLNC    | 109        | 4,776.33 t   | DS
+HYNC    | 337        | 14,421.190 t | DS
+SLNC    | 109        | 4,776.330 t  | DS
 ESG     | 224        | 10,547.46 t  | DS
 ```
 
@@ -599,7 +601,7 @@ Acceptance definition:
 - clean row count (after excluding genuinely invalid rows, each with a
   documented reason) must reconcile to the valid row counts above;
 - clean tonnage (Net summed per profile) must reconcile to the raw
-  tonnage figures above, within a documented rounding tolerance;
+  tonnage figures above exactly at the profile source precision (§22);
 - legacyShift computed per LC-1/LC-2 must equal "DS" for all three files;
 - any discrepancy against these targets must be investigated and
   explained (e.g. a legitimately excluded row) before the pipeline is
@@ -767,7 +769,8 @@ blocking.
    group.validation.weightIntegrityIssueRows, unchanged from §19.
 2. Each WEIGHT_CALCULATION_MISMATCH row may carry an operator-recorded
    "approved weight exception" (js/core/weight-exception-store.js), keyed
-   to the current in-memory run id + cleaning group id + sourceRowId +
+   to the current in-memory run id + cleaning group id + upload instance
+   id + sourceRowId (worksheet and physical Excel row) +
    Gross/Tare/Recorded Net minor units — never to filename, row number,
    or NO.NOTA alone, so a changed source value can never inherit a stale
    approval.
@@ -852,8 +855,8 @@ session-scoped store `js/core/low-net-weight-store.js` and dialog
 `js/ui/low-net-weight-dialog.js`): per-row only, "Confirmed by" +
 "Reference / reason" required for approval, Recorded Net never mutated,
 the finding never deleted from its table, approvals keyed to run id +
-group id + sourceRowId + recordedNetMinorUnits, cleared by every path
-that starts a new run. `unresolvedLowNetCount` /
+group id + upload instance id + sourceRowId + recordedNetMinorUnits, cleared
+by every path that starts a new run. `unresolvedLowNetCount` /
 `approvedLowNetExceptionCount` feed `js/core/readiness.js` exactly like
 their weight-mismatch counterparts (own addend into the blocking count;
 an approved-only group is `READY_WITH_INFO`, never plain `READY`).
@@ -863,3 +866,84 @@ Rendered as its own dedicated panel ("Net Below 20 Tonnes" /
 Integrity Issues and before Other Blocking Issues — never merged into
 another panel, never one panel per row. The approved 12-column TSV/clean
 output schema (§15) is unchanged.
+
+## 22. Data integrity (v1.4.1, D014)
+
+DI-01 through DI-07 are implemented and Supervisor-approved. See the
+[Final Supervisor Gate record](OFFLINE_TEST_PLAN.md#v141-final-supervisor-gate).
+
+**Scope and identity.** Inspect each row in the first worksheet's used range
+before any cleaner skips a row. Keep its original cells, mapped recorded
+Gross/Tare/Net evidence, classification and reasons, and physical Excel row
+number. A session upload ID distinguishes instances even if their filenames and
+worksheet names match. Summary worksheets are outside the detail scope.
+
+| Category | Source evidence |
+| --- | --- |
+| `VALID_HAULING_ROW` | A detail block with hauling evidence, a usable ticket and timestamp, and quantifiable nonnegative recorded Net. |
+| `INVALID_HAULING_ROW` | Hauling evidence identifies a candidate with a missing/invalid ticket, timestamp, Net, or incomplete detail mapping. Quantifiable negative Net retains its sign and remains a blocking D010 weight issue. |
+| `REPORT_HEADER` | Recognized detail column captions. ESG also recognizes the sampled `DATA TIMBANGAN ORE` title (including the workbook's `0RE` spelling) in the ticket column immediately before a block header. |
+| `REPORT_SUBTOTAL` | ESG `TOTAL` in the ticket column inside a complete block, with weights in the three weight columns and only the observed subtotal layout. |
+| `METADATA_ROW` | Recognized ESG footer labels following a recognized subtotal, with content confined to the observed footer layout. |
+| `BLANK_ROW` | All source cells in the row are empty. |
+| `UNCLASSIFIED_ROW` | Insufficient or conflicting evidence, including content confined to unmapped cells and incomplete or ambiguous headers. |
+
+HYNC and SLNC use the Chinese detail captions and their existing `SCHY` and
+`SCSL` marker evidence. Their approved first worksheets contain a detail header
+and hauling rows. The ledger applies no speculative subtotal or metadata
+labels to those profiles. ESG uses its repeated Indonesian detail captions.
+Its observed footer uses `NAMA MATERIAL`, `PENYUPLAI`, `PENERIMA`, `PILE ID`,
+`KODE ORE`, `BERAT TOTAL`, and `JUMLAH UNIT` with the workbook's label
+separators. The first five use the label cell and the last two may have a
+numeric value in the adjacent truck column. Hauling evidence combines ticket or
+truck identity, weight-cell content, timing, and profile-mapped detail fields
+such as remarks or ore code. Missing or invalid fields alone never make a row
+structural. A ticket is checked for usable content without imposing a
+supplier-specific pattern.
+
+**Matching and weights.** Match candidates and emissions by upload ID,
+worksheet, and Excel row. Compare actual emitted Net independently at source
+precision. Record missing candidate emissions, duplicate emissions, unexpected
+emissions, changed Net, changed report dates, and unquantifiable weights.
+Reconciliation uses exact integer kg (HYNC/SLNC) or hundredths of a tonne (ESG).
+Accept plain signed decimal cells at the supported precision. Blank, Excel
+error, boolean, hexadecimal, scientific notation, grouping separators, and
+excess precision are unavailable. Zero is valid. Preserve exact recorded Net
+even if the D010 calculation differs. Identifiable rows with usable ticket
+and timestamp can emit a blank Net for review, which blocks copy. The D010
+parser and the two approval stores retain their behavior. When the independent
+boundary finds Net unavailable, the report shows that state on the affected
+weight tables and omits confirmation controls for the unavailable value.
+DI-07 binds each weight-exception and low-Net approval to the cleaning run,
+group, upload instance, worksheet and physical row, and applicable source
+weight values (§20–§21).
+
+**Totals and status.** Difference is **Clean Tonnage − Raw Tonnage**. Display
+three tonne decimals for HYNC/SLNC and two for ESG. Convert ESG units to kg
+by multiplying by ten for the mixed-profile total. A complete raw total
+requires complete classification/coverage and quantifiable source weights.
+A complete clean total requires quantifiable weights for all emitted rows.
+Show known-weight subtotals as incomplete, and show the difference as
+unavailable if either total is incomplete. Precedence is `DISCREPANCY`
+(missing, duplicate, unexpected, weight/date change, or a nonzero known
+difference), then `INCOMPLETE` (unclassified rows, unavailable weights or
+coverage), then `NO_HAULING_DATA` (zero candidates and zero emissions), then
+`RECONCILED`. Retain every applicable finding regardless of the selected
+status. Zero difference does not resolve offsetting discrepancies.
+
+**Ownership and readiness.** Reconcile each file before aggregating date-owned
+candidates and issues into existing D009 groups. Use the declared report date
+where available. A usable full timestamp can supply the existing D009
+fallback. Leave cases without reliable date attribution or without a matching
+group on the file. File reports own structural counts. Their summaries show
+all issue counts, and the detail lists show the issues they own. Operational
+readiness evaluates attributed issues at the group and unresolved issues at
+the relevant profile and run copy scopes. A read or detection failure without
+a known profile blocks the whole current copy result. An incomplete
+reconciliation cannot be resolved by weight or low-net approvals. Structural
+rows and a fully classified file with no hauling data are informational.
+Wrong-bucket or ambiguous preflight rejections retain their reconciliation
+evidence in the upload dialog and remain outside the accepted export scope.
+For ESG, the existing shift vote takes precedence if it has eligible rows.
+When it has none, timestamps from the retained invalid-Net preview rows can
+establish the bucket so the operator can review the file.

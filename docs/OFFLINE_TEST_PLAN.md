@@ -734,10 +734,10 @@ Firefox/Safari.
 
 ## v1.3.2 final stabilization
 
-Application version `1.3.2` is recorded in committed baseline
-`5fbe027`. OBS-1 is approved and remains local and uncommitted.
-`CACHE_REVISION` changed from `db2433b611d3bfbd` in the baseline to
-`9033efd97faff138` in the validated working tree.
+Commit `5fbe027` added v1.3.2 user-controlled updates. Commit
+`1f6ce65` incorporated the approved OBS-1 correction and finalized
+v1.3.2. `CACHE_REVISION` moved from `db2433b611d3bfbd` at
+`5fbe027` to `9033efd97faff138` at `1f6ce65`.
 
 | Validation | Result |
 |---|---|
@@ -794,3 +794,79 @@ these same files to rerun the sample-based tests.
   OFFLINE-2 baseline described in "Exact-parity requirement" above,
   superseding a direct comparison to `5c6482b` for OFFLINE-2 — verified by
   `tests/offline2-baseline-parity.test.mjs` (12/12 PASS).
+
+## v1.4.1 Builder verification
+
+- Approved baseline `1f6ce65` reproduces the six data-integrity defects.
+  The local v1.4.1 build passes `node --test` with 42/42 runner entries,
+  including legacy regression files and the new reconciliation cases.
+- Direct first-sheet XML checks confirm HYNC 337 / 14,421.190 t, SLNC
+  109 / 4,776.330 t, and ESG 224 / 10,547.46 t. ESG has 82 structural
+  rows and the first hauling record is on Excel row 5. The current TSVs
+  match all three captures from `1f6ce65` byte for byte.
+- Playwright drove Microsoft Edge on a local origin. It verified approved ESG
+  upload and clipboard output, a wrong-shift rejection, physical row evidence
+  in zero-emission preflight, two same-named uploads, unavailable Net and copy
+  gating. After switching the context offline, a service-worker-controlled
+  reload and fresh workbook uploads verified both eligible copy and integrity
+  blocking. All three new integrity modules were present in app-shell cache
+  `ba83ffb073318410`.
+- The installed PWA window, live List DT endpoint, deployed HTTPS and other
+  browser engines remain outside this Builder verification.
+
+## v1.4.1 DI-07 Builder verification
+
+- At `ba83ffb073318410`, four collision cases failed. For both approval
+  types and both filename configurations, approving upload A returned its
+  confirmation for upload B, reported two approved rows, and enabled copy.
+- With upload-instance ID in both approval keys, the same eight-case
+  suite passed 8/8. The full `node --test` run passed 50/50 runner
+  entries. The legacy weight-exception and low-Net suites passed 10/10
+  and 18/18 individual cases, respectively.
+- All three approved TSVs match the `1f6ce65` captures byte for byte.
+  Current sample reconciliation, validation, and readiness snapshots
+  match the preceding v1.4.1 capture.
+- Edge verified both approval forms, independent revocation, and both copy
+  actions on matching same-name uploads. The workflows passed online and
+  after a service-worker-controlled offline reload using app-shell
+  revision `58c1a059088cb27b`. The v1.4.1 offline reconciliation smoke
+  checks also passed on that revision.
+
+## v1.4.1 Final Supervisor Gate
+
+| Item | Result |
+| --- | --- |
+| Approved build | Application `1.4.1` based on `1f6ce65` with `CACHE_REVISION` `58c1a059088cb27b` |
+| Data Integrity findings | DI-01 through DI-07 implemented and Supervisor-approved |
+| Full automated regression | PASS, 50/50 entries reported by `node --test` |
+| App-shell fingerprint | PASS, the computed fingerprint is `58c1a059088cb27b` and matches the service worker |
+| DI-07 approval identity | PASS, 8/8 individual cases for weight-exception and low-Net approvals |
+| Manual Supervisor validation | PASS, as confirmed by the operator |
+| Final Supervisor Gate | **PASS** |
+| Roadmap status | **PASS — Pending Commit & Push** |
+
+The Node runner total includes file-level entries for legacy scripts that
+count their own cases. The weight-exception script passed 10/10 individual
+cases and the low-Net script passed 18/18. Keep these script-level counts
+with their respective suites.
+
+Workbook parity passed for all three approved first worksheets. The
+cleaned TSVs match the `1f6ce65` captures byte for byte.
+
+| Profile | Hauling rows | Recorded Net |
+| --- | ---: | ---: |
+| HYNC | 337 | 14,421.190 t |
+| SLNC | 109 | 4,776.330 t |
+| ESG | 224 | 10,547.46 t |
+
+DI-07 verifies independent confirmation and revocation for both approval
+types when uploaded workbooks share worksheet coordinates and applicable
+weight values. Cases cover identical and different filenames, new-run
+reset, and copy blocking while another row or reconciliation issue remains
+unresolved.
+
+The operator supplied the overall manual result. Per-case manual results,
+screenshots, execution dates, and environment details were not supplied.
+The preceding Builder records provide their own browser test evidence.
+The [risk register](OFFLINE_RISK_REGISTER.md#v141-gate-and-remaining-limitations)
+records the remaining limitations.

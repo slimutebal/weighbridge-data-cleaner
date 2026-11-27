@@ -1,14 +1,6 @@
 import { readWorkbook } from "./excel-reader.js";
 import { loadShiftRules, classifyShift } from "./shift-classifier.js";
-import { clean as cleanHync } from "../profiles/hync/cleaner.js";
-import { clean as cleanSlnc } from "../profiles/slnc/cleaner.js";
-import { clean as cleanEsg } from "../profiles/esg/cleaner.js";
-
-const PROFILE_CLEANERS = [
-  { id: "HYNC", clean: cleanHync },
-  { id: "SLNC", clean: cleanSlnc },
-  { id: "ESG", clean: cleanEsg },
-];
+import { inspectCleaningFile } from "./cleaning-orchestrator.js";
 
 // Shift-bucket validation only needs each row's own timestamp, never
 // contractor matching — a no-op stub keeps this check fully independent of
@@ -17,23 +9,23 @@ function noopJoinContractor() {
   return { contractor: "Unmatched", normalizedDtId: "" };
 }
 
-// Reuses the real profile cleaners unmodified (same detection, same
-// report-date grouping, same first-sheet-only scan) purely to get each
-// row's _timestamp for shift counting — cleaning math itself is untouched.
-export async function detectFileShift(file) {
+function shiftEvidence({ ledger, cleanRows }) {
+  if (ledger.profile !== "ESG") return cleanRows;
+  // Preserve an existing shift decision when new invalid-Net preview rows
+  // are present. If none previously qualified, usable timestamps can now
+  // establish the bucket so an all-invalid-Net file can still be reviewed.
+  const legacyEligible = new Set(ledger.entries
+    .filter(({ net }) => net != null && net !== "" && !Number.isNaN(Number(net)))
+    .map(({ sourceRowId }) => sourceRowId));
+  const preferred = cleanRows.filter((row) => legacyEligible.has(row._sourceRowId));
+  return preferred.length ? preferred : cleanRows;
+}
+
+// Preflight uses the production cleaner and source ledger but needs no List DT.
+export async function detectFileShift(file, uploadId = "preflight") {
   const workbook = await readWorkbook(file);
   const shiftRules = await loadShiftRules();
-
-  let profileId = null;
-  let result = null;
-  for (const cleaner of PROFILE_CLEANERS) {
-    const attempt = cleaner.clean(workbook, { joinContractor: noopJoinContractor, listDt: null });
-    if (attempt) {
-      profileId = cleaner.id;
-      result = attempt;
-      break;
-    }
-  }
+  const result = inspectCleaningFile(workbook, uploadId, { joinContractor: noopJoinContractor });
 
   if (!result) {
     return {
@@ -46,25 +38,25 @@ export async function detectFileShift(file) {
     };
   }
 
+  const profileId = result.ledger.profile;
   let dsCount = 0;
   let nsCount = 0;
-  result.cleanRows.forEach((row) => {
+  shiftEvidence(result).forEach((row) => {
     const shift = classifyShift(row._timestamp, profileId, shiftRules);
     if (shift === "DS") dsCount += 1;
     else if (shift === "NS") nsCount += 1;
   });
 
-  // Rows that looked like genuine detail rows but had an unparseable
-  // timestamp (cleaner.js's lostRows) — counted separately, never folded
-  // into DS or NS.
-  const unknownCount = result.lostRows.length;
+  const unknownCount = result.reconciliation.issues.filter(
+    ({ code }) => code === "LOST_HAULING_ROW"
+  ).length;
 
   let detectedShift;
   if (dsCount > nsCount) detectedShift = "DS";
   else if (nsCount > dsCount) detectedShift = "NS";
   else detectedShift = "UNKNOWN"; // tie (including 0-0) is ambiguous, not a default
 
-  return { profileDetected: true, profileId, detectedShift, dsCount, nsCount, unknownCount };
+  return { profileDetected: true, profileId, detectedShift, dsCount, nsCount, unknownCount, reconciliation: result.reconciliation };
 }
 
 export function evaluateBucketMatch(file, bucketId, detection) {
@@ -79,6 +71,7 @@ export function evaluateBucketMatch(file, bucketId, detection) {
       dsCount,
       nsCount,
       unknownCount,
+      reconciliation: detection.reconciliation,
     };
   }
 
@@ -92,6 +85,7 @@ export function evaluateBucketMatch(file, bucketId, detection) {
       dsCount,
       nsCount,
       unknownCount,
+      reconciliation: detection.reconciliation,
     };
   }
 

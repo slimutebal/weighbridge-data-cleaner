@@ -101,3 +101,38 @@ export function toDateKey(date) {
   const d = String(date.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
 }
+
+function isReportDate(value) {
+  return value instanceof Date && Number.isFinite(value.getTime()) && value.getFullYear() > 1899;
+}
+
+function plausibleSourceDateTime(value) {
+  if (typeof value !== "string") return true;
+  const raw = value.trim();
+  const time = /^(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?$/.exec(raw);
+  if (time) return Number(time[1]) < 24 && Number(time[2]) < 60 && Number(time[3] ?? 0) < 60;
+  const date = /^(\d{2}|\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:$|[ T])/.exec(raw);
+  if (date) {
+    const [, year, month, day] = date;
+    const fullYear = year.length === 2 ? 2000 + Number(year) : Number(year);
+    const local = new Date(fullYear, Number(month) - 1, Number(day));
+    const clock = /[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?/.exec(raw);
+    return local.getMonth() === Number(month) - 1 && local.getDate() === Number(day) &&
+      (!clock || (Number(clock[1]) < 24 && Number(clock[2]) < 60 && Number(clock[3] ?? 0) < 60));
+  }
+  return !/^\d+$/.test(raw);
+}
+
+export function getSourceTimestamp(dateRaw, timestampRaw) {
+  if (!plausibleSourceDateTime(timestampRaw)) return null;
+  // The operational date parser also accepts time-only cells. A time-only
+  // cell cannot supply the missing date for another time-only cell.
+  const validDateRaw = plausibleSourceDateTime(dateRaw) ? dateRaw : undefined;
+  const timestamp = combineDateAndTime(validDateRaw, timestampRaw);
+  return isReportDate(timestamp) ? timestamp : null;
+}
+
+export function getReportDate(dateRaw, timestamp) {
+  const declaredDate = plausibleSourceDateTime(dateRaw) ? parseCellDateTime(dateRaw) : null;
+  return isReportDate(declaredDate) ? declaredDate : timestamp;
+}

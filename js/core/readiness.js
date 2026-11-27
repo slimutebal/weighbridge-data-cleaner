@@ -82,6 +82,14 @@ export function computeOtherBlockingIssues(validation) {
     });
   }
 
+  if (validation.integrityIssueCount > 0) {
+    categories.push({
+      key: "dataIntegrity",
+      count: validation.integrityIssueCount,
+      rows: null,
+    });
+  }
+
   return categories;
 }
 
@@ -127,7 +135,7 @@ export function computeGroupReadiness(validation) {
   // approvedLowNetExceptionCount (pre-approval behavior) sees this branch
   // evaluate to the same result as before.
   let status = READINESS.READY;
-  if (blockingCount > 0) {
+  if (blockingCount > 0 || validation.fileIntegrityBlock) {
     status = READINESS.ACTION_REQUIRED;
   } else if (
     validation.shiftWarningCount > 0 ||
@@ -188,4 +196,15 @@ export function summarizeGroupReadiness(groups) {
     highestSeverity,
     highestSeverityLabel: READINESS_SHORT_LABEL[highestSeverity],
   };
+}
+
+// An issue with no unique group owner stays on its file. Unknown-profile
+// read/coverage failures affect every copy scope in the current result.
+export function isCopyScopeBlocked(result, profile, isGroupBlocked) {
+  if (result.fileErrors?.some((error) => !profile || !error.profile || error.profile === profile)) return true;
+  if (result.files?.some((file) =>
+    (!profile || file.profile === profile) && file.unresolvedIssues.length > 0
+  )) return true;
+  const groups = result.groups.filter((group) => !profile || group.profile === profile);
+  return !groups.length || groups.some(isGroupBlocked);
 }

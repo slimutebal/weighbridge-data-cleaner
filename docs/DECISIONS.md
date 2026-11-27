@@ -138,8 +138,9 @@ mathematical validation from D010:
   verified identity, since the app has no login/backend;
 - approvals are scoped to the current in-memory cleaning result (a
   "run"): they are bound to the current run id, the cleaning group id,
-  the row's `sourceRowId`, and its Gross/Tare/Recorded Net minor-unit
-  values — never to filename, row number, or NO.NOTA alone — so a changed
+  the upload-instance ID (v1.4.1 DI-07), the row's `sourceRowId`, and its
+  Gross/Tare/Recorded Net minor-unit values — never to filename, row number,
+  or NO.NOTA alone — so a changed
   source value (re-uploaded corrected file) can never inherit a stale
   approval, and a fresh Refresh Cleaning / Clear-Reset / new upload always
   starts a new run with zero approvals;
@@ -188,7 +189,8 @@ compared against a configured minimum tonnage threshold
   and dialog (`js/ui/low-net-weight-dialog.js`): per-row only, "Confirmed
   by" + "Reference / reason" required, Recorded Net never mutated, the
   low-net finding never deleted from the table, approvals keyed to run
-  id + group id + `sourceRowId` + `recordedNetMinorUnits` (never
+  id + group id + upload-instance ID (v1.4.1 DI-07) + `sourceRowId` +
+  `recordedNetMinorUnits` (never
   filename/row-number/NO.NOTA alone), and cleared by every path that
   starts a new run (Refresh Cleaning, Clear/Reset, new upload);
 - readiness tracks `unresolvedLowNetCount` /
@@ -209,8 +211,8 @@ compared against a configured minimum tonnage threshold
 
 **Closed.** The Supervisor approved OBS-1 and reported PASS for manual
 validation MV-01 through MV-11. The Supervisor Validation Gate passed.
-The committed baseline is `5fbe027`. The approved OBS-1 correction
-remains in the local working tree. The gate and remaining risks are
+The committed baseline `1f6ce65` includes the approved OBS-1 correction.
+Commit `5fbe027` introduced the user-controlled update flow. The gate and remaining risks are
 recorded in the [offline test plan](OFFLINE_TEST_PLAN.md#v132-final-stabilization).
 
 Adds Settings → **Application Update / Update Aplikasi**. An "update" is
@@ -258,3 +260,26 @@ updater and nothing on disk is changed.
 
 See `docs/OFFLINE_RISK_REGISTER.md` R-11/R-19/R-20/R-21 and README
 "Application updates".
+
+## D014 - Independent file reconciliation and source row classification (v1.4.1)
+
+The source ledger classifies the first worksheet before cleaning. It identifies
+rows by upload instance, sheet, and physical Excel row. Reconciliation compares
+those candidates with actual cleaner output, uses exact integer recorded-Net
+units, and preserves discrepancies even when aggregate tonnage matches. Each
+issue has one group or file owner. Operational readiness consumes those
+findings alongside existing blocking rules and approvals. See
+[cleaning specification §22](CLEANING_LOGIC_SPEC.md#22-data-integrity-v141-d014).
+
+**Final Supervisor Gate — PASS.** The Supervisor approved implementation of
+DI-01 through DI-06 for source classification, independent reconciliation,
+issue attribution, reporting, and copy gating. The Supervisor also approved
+DI-07, which scopes both weight-exception and low-Net approvals to the upload
+instance in addition to run, group, source coordinate, and applicable weight
+values. This keeps confirmations and revocations independent when uploads
+share workbook coordinates and values, including when filenames match.
+
+The approved working tree is application version `1.4.1` with
+`CACHE_REVISION` `58c1a059088cb27b`, based on `1f6ce65`. The operator confirmed
+manual Supervisor validation passed. Manual commit and push are pending. See
+the [final validation record](OFFLINE_TEST_PLAN.md#v141-final-supervisor-gate).

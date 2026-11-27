@@ -3,7 +3,7 @@ import { resetDtCorrectionDrafts } from "./dt-correction-panel.js";
 import { mountActionBar } from "./action-bar.js";
 import { rowsToTsv } from "../core/tsv-exporter.js";
 import { copyToClipboard } from "./clipboard-utils.js";
-import { READINESS } from "../core/readiness.js";
+import { READINESS, isCopyScopeBlocked } from "../core/readiness.js";
 import { getGroupReadiness, summarizeGroupReadiness } from "./group-readiness.js";
 import { startNewRun as startNewWeightExceptionRun } from "../core/weight-exception-store.js";
 import { startNewRun as startNewLowNetExceptionRun } from "../core/low-net-weight-store.js";
@@ -42,6 +42,7 @@ export function mountResultPage(
   // previous Results visit). Purely a presentation gate — never affects
   // readiness/copy-eligibility computation itself.
   let isMainPageResultsActive = false;
+  let processing = false;
 
   const heading = document.createElement("h2");
   heading.textContent = t("results.heading");
@@ -89,12 +90,13 @@ export function mountResultPage(
   // manual "Refresh Cleaning" trigger in the UI (UI-5B §2).
   const actionBar = mountActionBar(actionBarContainer, {
     onCopyAll: (button) => {
+      if (processing || isCopyScopeBlocked(currentResult, null, isGroupBlocked)) return;
       const allRows = currentResult.groups.flatMap((group) => group.rows);
       const tsv = rowsToTsv(allRows, { includeHeader: false, decimalSeparator: currentDecimalSeparator });
       copyToClipboard(tsv, button);
     },
     onCopyProfile: (button) => {
-      if (!activeTab) return;
+      if (processing || !activeTab || isCopyScopeBlocked(currentResult, activeTab, isGroupBlocked)) return;
       const profileRows = currentResult.groups
         .filter((group) => group.profile === activeTab)
         .flatMap((group) => group.rows);
@@ -116,15 +118,11 @@ export function mountResultPage(
   }
 
   function updateActionBar() {
-    const allBlocked = currentResult.groups.some(isGroupBlocked);
-    const profileBlocked =
-      Boolean(activeTab) &&
-      currentResult.groups
-        .filter((group) => group.profile === activeTab)
-        .some(isGroupBlocked);
+    const allBlocked = isCopyScopeBlocked(currentResult, null, isGroupBlocked);
+    const profileBlocked = Boolean(activeTab) && isCopyScopeBlocked(currentResult, activeTab, isGroupBlocked);
 
     actionBar.update({
-      hasResults: currentResult.groups.length > 0,
+      hasResults: !processing && currentResult.groups.length > 0,
       isProfileTab: Boolean(activeTab) && isMainPageResultsActive,
       allBlocked,
       profileBlocked,
@@ -390,6 +388,7 @@ export function mountResultPage(
   }
 
   function reset() {
+    processing = false;
     // ON CLEAR / RESET (section 14). Also clears every session-scoped
     // approved weight exception (v1.2.0, §10) — an approval must never
     // survive a Clear/Reset.
@@ -409,6 +408,7 @@ export function mountResultPage(
   }
 
   function showGroups(result) {
+    processing = false;
     // ON A NEW RESULT SET (section 14): close View All and clear every
     // per-profile group/section selection before the rebuilt groups are
     // applied — a previous group's identity may no longer exist, or may
@@ -429,6 +429,7 @@ export function mountResultPage(
       groups: result.groups || [],
       warnings: result.warnings || [],
       fileErrors: result.fileErrors || [],
+      files: result.files || [],
       listDtInfo: result.listDtInfo || null,
     };
 
@@ -476,6 +477,10 @@ export function mountResultPage(
   return {
     reset,
     showGroups,
+    setProcessing() {
+      processing = true;
+      updateActionBar();
+    },
     setDecimalSeparator,
     openGroup: openProfileGroup,
     openProfileTab,
