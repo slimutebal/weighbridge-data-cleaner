@@ -1,4 +1,5 @@
 import { renderFileList } from "./imported-file-list.js";
+import { trackOperation, OPERATION } from "../core/operation-activity.js";
 import { detectFileShift, evaluateBucketMatch } from "../core/shift-bucket-validator.js";
 import { showWrongBucketModal } from "./wrong-bucket-modal.js";
 import { announce } from "./live-announcer.js";
@@ -103,7 +104,11 @@ export function createShiftBucket({ id, labelKey, hintKey, bucketId, onChange })
     }
   }
 
-  async function addFiles(fileListLike) {
+  function addFiles(fileListLike) {
+    return trackOperation(OPERATION.UPLOAD_PROCESSING, () => processFiles(fileListLike));
+  }
+
+  async function processFiles(fileListLike) {
     const candidates = Array.from(fileListLike).filter(
       (file) =>
         isAcceptedFile(file) &&
@@ -128,6 +133,8 @@ export function createShiftBucket({ id, labelKey, hintKey, bucketId, onChange })
     if (accepted.length) {
       entries = [...entries, ...accepted.map((file) => ({ id: makeEntryId(), file }))];
       refresh();
+      // Import page calls handleFilesChange synchronously, and runCleaning
+      // registers cleaning before its first await and before this upload ends.
       notifyChange();
     }
 

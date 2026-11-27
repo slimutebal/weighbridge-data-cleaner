@@ -1,9 +1,10 @@
 // In-flight operational work tracker (v1.3.2).
 //
 // The user-confirmed application update (js/core/app-update.js) must never
-// activate/reload while cleaning or a List DT write/sync is running. Rather
+// activate/reload while an upload, cleaning, or a List DT operation is running. Rather
 // than a separate "busy" flag that individual UI buttons would have to
 // remember to set, the operations themselves are wrapped at their source:
+//   - addFiles()                        (js/ui/shift-bucket.js)
 //   - runCleaning()                     (js/core/cleaning-orchestrator.js)
 //   - refreshFromEndpointInBackground() (js/core/list-dt-manager.js)
 //   - upsertLocalDtMappings()           (js/core/list-dt-manager.js)
@@ -15,6 +16,7 @@
 // alters arguments, results, timing, or ordering of the wrapped work.
 
 export const OPERATION = Object.freeze({
+  UPLOAD_PROCESSING: "uploadProcessing",
   CLEANING: "cleaning",
   LIST_DT_UPDATE: "listDtUpdate",
   LIST_DT_SAVE: "listDtSave",

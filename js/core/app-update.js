@@ -435,13 +435,11 @@ export function createAppUpdateController({
     return checkPromise;
   }
 
-  function busyCheck(fallbackActivation) {
+  function blockActivationIfBusy() {
     const busy = getActiveOperations();
-    if (busy.length) {
-      setState({ activation: fallbackActivation, busyOperations: busy });
-      return busy;
-    }
-    return null;
+    if (!busy.length) return null;
+    setState({ activation: "blockedBusy", busyOperations: busy });
+    return { ok: false, reason: "busy", busyOperations: busy };
   }
 
   function needsReloadOnly() {
@@ -473,8 +471,8 @@ export function createAppUpdateController({
       return { ok: false, reason: "no-waiting" };
     }
 
-    const busy = busyCheck("blockedBusy");
-    if (busy) return { ok: false, reason: "busy", busyOperations: busy };
+    const initialBlock = blockActivationIfBusy();
+    if (initialBlock) return initialBlock;
 
     setState({
       activation: "preparing",
@@ -507,6 +505,10 @@ export function createAppUpdateController({
       setState({ activation: "failed", activationFailure: "rejected", activationFailureReason: reason });
       return { ok: false, reason };
     }
+
+    // An operation can start while the waiting worker answers the preflight.
+    const preflightBlock = blockActivationIfBusy();
+    if (preflightBlock) return preflightBlock;
 
     confirmingWorker = worker;
     setState({ activation: "confirming", confirmMode: "activate" });

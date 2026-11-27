@@ -79,7 +79,7 @@
 //     construction.
 
 const CACHE_PREFIX = "weighbridge-cleaner-shell-";
-const CACHE_REVISION = "db2433b611d3bfbd";
+const CACHE_REVISION = "9033efd97faff138";
 const CACHE_NAME = CACHE_PREFIX + CACHE_REVISION;
 
 // Fixed, explicit application-shell allowlist. Every entry here is

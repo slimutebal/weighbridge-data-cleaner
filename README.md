@@ -8,16 +8,16 @@ See `docs/INFRASTRUCTURE_BLUEPRINT.md` for the confirmed infrastructure referenc
 
 **Status:** the v0.2 Operational Pilot passed
 (`docs/PILOT_VALIDATION_LOG.md`). Latest tagged release: **`v1.0.3`**.
-Current application version in the working tree (`config/app-config.json`):
-**`1.3.2`** (user-controlled application updates; built on HEAD
-`7dbd4b7`, whose version was `1.3.1`) — not tagged, not released, and not
-claimed as deployed anywhere; awaiting Supervisor review. Use remains controlled; additional
-real-file evidence can continue to be appended to
-`docs/PILOT_VALIDATION_LOG.md`. See `docs/VERSIONING_POLICY.md` for the
-full version/tag reconciliation.
+The application version is **`1.3.2`** in the committed baseline
+`5fbe027` and in the working tree. The Supervisor Validation Gate
+**passed** and the Supervisor approved OBS-1 upload protection. The
+OBS-1 correction remains local and uncommitted, with no push, tag, release,
+or deployment. Use remains controlled. See the
+[versioning policy](docs/VERSIONING_POLICY.md) for repository status and
+the [development roadmap](docs/DEVELOPMENT_ROADMAP.md) for approved scope.
 
-The **V2 — Offline & PWA Readiness** workstream, built on top of this
-baseline, is now **complete**. "V2" is a workstream label only — it does
+The historical **V2 — Offline & PWA Readiness** workstream is
+**complete**. "V2" is a workstream label only — it does
 **not** mean the application version is `2.0.0`, nor does completing it
 assign a `v2.0.0` git tag or any new application version; see
 `docs/VERSIONING_POLICY.md`. The workstream's phases, protected behavior,
@@ -443,8 +443,8 @@ time preparation of offline support (on a first visit — not an update);
 unsupported browser; insecure origin (updates need `https://` or
 `localhost`); and activation problems with a retry path.
 
-**Confirmation and data loss.** Update Now always opens a confirmation
-first. Applying an update **reloads the app**: uploaded files, cleaning
+**Confirmation and data loss.** Applying an update requires confirmation
+and **reloads the app**: uploaded files, cleaning
 results, and approvals/confirmations made in this session (weight
 exceptions, low-net confirmations) **are lost — copy or save any output you
 need before continuing.** Kept across the update: the local List DT
@@ -452,11 +452,12 @@ cache, pending Google Sheet sync entries, and saved preferences (language,
 theme, Excel decimal format). **Cancel** (or Escape) leaves the session
 and the downloaded update exactly as they were.
 
-**Not while work is running.** Update Now is refused while cleaning, an
-**Update List DT**, a DT-correction save, or a **Sync Pending DT** is in
-progress — checked before the confirmation opens and again immediately
-before the update is applied. These operations are tracked at their source
-(`js/core/operation-activity.js`), not by a separate UI flag.
+Update Now is refused while the app processes uploaded files, cleans data,
+updates List DT, saves a DT correction, or syncs pending DT entries. The
+app checks activity before opening confirmation and again immediately
+before requesting activation. Upload tracking covers Excel reading,
+profile and shift detection, and acceptance or rejection. When the app
+accepts files, cleaning registers before upload tracking ends.
 
 **Other open windows/tabs.** All tabs and installed-app windows of this app
 share one service worker. To avoid switching another window's session to
@@ -511,6 +512,10 @@ not finish in time and does not reload. If the update activates later, the
 updating window shows **Reload to Finish Update**, which reloads only after
 the same confirmation.
 
+One historical crossing-navigation failure remains unexplained. The
+Supervisor conditionally accepted it as an unresolved availability risk
+for v1.3.2. See the [offline risk register](docs/OFFLINE_RISK_REGISTER.md).
+
 **First transition from 1.3.1.** A window running 1.3.1 has no update
 section, so 1.3.2 itself is applied the original way: once deployed, it
 downloads in the background, waits, and starts the next time **all** app
@@ -519,8 +524,9 @@ Update Now is available.
 
 **Deploying an update** (maintainers):
 
-1. Change the app files, and bump `config/app-config.json` `"version"`
-   per `docs/VERSIONING_POLICY.md`.
+1. Change the app files. When a version change is approved, set
+   `config/app-config.json` `"version"` to the approved target in
+   `docs/VERSIONING_POLICY.md`.
 2. Add every new runtime file (HTML/CSS/JS/config/data/icon) to
    `APP_SHELL_URLS` in `service-worker.js`, and finish every other
    runtime/service-worker change. The fingerprint covers these files, so
@@ -853,10 +859,10 @@ Storage; they remain in-memory/session-scoped exactly as before OFFLINE-2.
 - Application updates (v1.3.2) only come from the deployed address the app
   was opened from; there is no GitHub/download updater. Update Now needs
   every other window of the app closed, always reloads (session work is
-  lost — the confirmation says so), and is refused while cleaning or List
-  DT work is running. A window that already existed when an update was
-  applied (including one still opening at that moment) stays on the
-  previous version until it is reloaded — that can be a long time if the
+  lost — the confirmation says so), and is refused while upload processing,
+  cleaning, or List DT work is running. A window that already existed when
+  an update was applied (including one still opening at that moment)
+  stays on the previous version until it is reloaded — that can be a long time if the
   operator ignores its notice — and the previous version's cached files are
   kept for as long as it stays open (R-19/R-21). The browser may also hold
   an accepted update back for minutes (observed ≈5 min in Chromium) while
@@ -882,11 +888,12 @@ Storage; they remain in-memory/session-scoped exactly as before OFFLINE-2.
   navigation crossing activation, late activation, and unbound (unrecorded)
   navigations against the real
   worker; `tests/operation-activity.test.mjs` covers the
-  busy-operation tracking) (206 named cases across the counted suites,
-  plus the two ESG assertion scripts, as of this writing; run each file directly
-  with Node, no test framework or `npm install` required — the count will
-  drift as test files are added, so treat it as a snapshot, not a
-  contract). `tests/offline1-baseline-parity.test.mjs` and
+  busy-operation tracking; `tests/upload-activity.test.mjs` covers OBS-1).
+  The v1.3.2 validation recorded **220/220** previous automated tests
+  passing and **13/13** new OBS-1 tests passing, for **233/233** total.
+  OBS-1 browser validation passed, and the Supervisor reported **PASS**
+  for MV-01 through MV-11. Run each automated test file directly with
+  Node. `tests/offline1-baseline-parity.test.mjs` and
   `tests/offline2-baseline-parity.test.mjs` each run the full pipeline
   against the three real reference sample files in `samples/` and assert
   exact row-count/tonnage parity against their respective retained

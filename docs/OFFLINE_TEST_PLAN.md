@@ -10,10 +10,10 @@ OFFLINE REGRESSION GATE: PASS.** Automated regression
 browser full-offline validation (performed by the Supervisor/user) both
 passed — see the OFFLINE-2 scenario list below for the per-scenario
 record. **V2 — Offline & PWA Readiness workstream: COMPLETE.**
-**v1.3.2 (user-controlled application updates):** Builder automated and
-local-browser evidence recorded in "v1.3.2 scenarios" (first submission,
-historical), "v1.3.2 REVISE pass" (historical), and "v1.3.2 REVISE 2" below; Supervisor
-gate **pending**.
+**v1.3.2 Supervisor Validation Gate: PASS.** The Supervisor approved
+OBS-1 and reported PASS for MV-01 through MV-11. See
+[v1.3.2 final stabilization](#v132-final-stabilization) for the final
+results. Earlier Builder runs remain below as historical evidence.
 
 **Baseline commit:** `5c6482b`. The retained baseline fixture
 (`tests/fixtures/offline1-baseline-5c6482b.json`) was captured by
@@ -474,7 +474,7 @@ OFFLINE-2, verified full request-layer isolation (DevTools "Offline"
 throttling confirmed active, or OS-level adapter disabled, checked in the
 Network tab) — not just "I didn't click anything that needs network."
 
-## v1.3.2 scenarios — user-controlled application updates (Builder evidence; Supervisor gate PENDING)
+## v1.3.2 scenarios — user-controlled application updates (historical Builder evidence)
 
 v1.3.2 adds Settings → Application Update and one narrowly scoped,
 user-confirmed exception to the OFFLINE-2 "no `skipWaiting`" lifecycle
@@ -552,9 +552,9 @@ refusal in a live page (cleaning completes too fast to catch mid-run —
 covered by automated tests only); the sub-second "window opened between
 the worker's check and activation" race (covered by the vm tests only);
 activation/worker timeouts in a live browser (automated only). Supervisor
-browser gate: **pending**.
+browser gate was pending at the time of this run.
 
-## v1.3.2 REVISE pass — revision isolation (Builder evidence; Supervisor gate PENDING)
+## v1.3.2 REVISE pass — revision isolation (historical Builder evidence)
 
 > **Historical — REVISE pass as submitted (Supervisor result: REVISE).**
 > Kept as run. Its handling of *unrecorded* navigations was unsafe: a
@@ -650,9 +650,10 @@ standalone window; real HTTPS host; Firefox/Safari (and therefore
 browser-specific `resultingClientId`/activation-holding behavior outside
 Chromium); busy-operation refusal in a live page (automated only); a
 lifecycle-metadata write failure in a live browser (automated structural
-coverage only). Supervisor browser gate: **pending**.
+coverage only). The Supervisor browser gate was pending at the time of
+this run.
 
-## v1.3.2 REVISE 2 — unrecorded navigations (Builder evidence; Supervisor gate PENDING)
+## v1.3.2 REVISE 2 — unrecorded navigations (historical Builder evidence)
 
 **Policy (fail closed where a page's revision cannot be established):**
 
@@ -669,8 +670,8 @@ coverage only). Supervisor browser gate: **pending**.
 Recovery guidance on the page: close every window/tab of the app and
 reopen; if it persists while online, Ctrl+Shift+R (bypasses the service
 worker, loads the site directly); otherwise use a current Chrome/Edge in a
-normal window and check storage. No data is touched. Final
-`CACHE_REVISION`: `db2433b611d3bfbd`.
+normal window and check storage. No data is touched. This revision was
+committed at `5fbe027` with `CACHE_REVISION` `db2433b611d3bfbd`.
 
 ### Failing-then-passing regression cases (`tests/app-update-revision-isolation.test.mjs`)
 
@@ -731,14 +732,55 @@ write failure (only the injected failure was run); full browser restart /
 on-disk persistence; installed PWA window; real HTTPS host;
 Firefox/Safari.
 
+## v1.3.2 final stabilization
+
+Application version `1.3.2` is recorded in committed baseline
+`5fbe027`. OBS-1 is approved and remains local and uncommitted.
+`CACHE_REVISION` changed from `db2433b611d3bfbd` in the baseline to
+`9033efd97faff138` in the validated working tree.
+
+| Validation | Result |
+|---|---|
+| Previous automated tests | 220/220 PASS |
+| New OBS-1 automated tests (`tests/upload-activity.test.mjs`) | 13/13 PASS |
+| Full automated regression | 233/233 PASS |
+| OBS-1 Builder browser validation | PASS |
+| Manual Supervisor validation MV-01 through MV-11 | PASS, as reported by the Supervisor |
+| Supervisor Validation Gate | PASS |
+
+In the Builder's local Chromium run with a real waiting service worker,
+upload processing lasted 6.81 seconds with 6× CPU throttling and a held
+workbook read. Update Now was refused in English and Indonesian, and
+cleaning registered before upload activity cleared. The confirmation
+also refused activation after a drop event was dispatched while the
+dialog was open. A fresh confirmation after processing activated the
+test update and reloaded the page exactly once.
+
+The manual evidence supplied for this record is the Supervisor's
+aggregate result for MV-01 through MV-11. The earlier unexplained
+crossing-navigation failure remains unresolved and conditionally accepted
+as an availability risk. The previously observed Chromium activation
+delay of about five minutes remains a known limitation. See the
+[offline risk register](OFFLINE_RISK_REGISTER.md#v132-residual-risks).
+
 ## Regression comparison method
 
-For both gates, comparison is against the same fixed reference sample
-files already used for parity validation (`samples/hync-sample.xlsx`,
-`samples/slnc-sample.xlsx`, `samples/esg-sample.xlsx`, per
-`docs/LEGACY_PARITY_PROFILE.md`) plus, where available, real operational
-files already validated during the v0.2 Operational Pilot
-(`docs/PILOT_VALIDATION_LOG.md`).
+For both gates, comparison uses the fixed local reference workbooks below
+and, where available, real operational files from the v0.2 Operational
+Pilot (`docs/PILOT_VALIDATION_LOG.md`).
+
+| Profile | Local reference workbook |
+|---|---|
+| HYNC | `samples/hync/16-05-2026 PAGI B.xlsx` |
+| SLNC | `samples/slnc/16-05-2026 PAGI B SLNC.xlsx` |
+| ESG | `samples/esg/(Data Timbangan Ore 16 Mei  2026) DAY SHIFT.xlsx` |
+
+The ESG filename has two spaces between `Mei` and `2026`. All three
+workbooks were present locally, and their SHA-256 hashes matched both
+[OFFLINE-1 fixture provenance](../tests/fixtures/offline1-baseline-5c6482b.PROVENANCE.md)
+and [OFFLINE-2 fixture provenance](../tests/fixtures/offline2-baseline-c2e1f93.PROVENANCE.md).
+The workbooks are gitignored. A checkout without local copies requires
+these same files to rerun the sample-based tests.
 
 - The pre-OFFLINE-1 baseline run (at commit `5c6482b`) was captured and
   retained before OFFLINE-1 began

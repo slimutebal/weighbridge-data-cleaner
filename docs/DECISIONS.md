@@ -205,7 +205,13 @@ compared against a configured minimum tonnage threshold
   Net is what's copied, and no threshold/status/confirmation field ever
   enters the output.
 
-## D013 - Application Updates Are User-Confirmed, Single-Window, and Never Automatic (v1.3.2, proposed — awaiting Supervisor review)
+## D013 - Application Updates Are User-Confirmed, Single-Window, and Never Automatic (v1.3.2, Supervisor-approved)
+
+**Closed.** The Supervisor approved OBS-1 and reported PASS for manual
+validation MV-01 through MV-11. The Supervisor Validation Gate passed.
+The committed baseline is `5fbe027`. The approved OBS-1 correction
+remains in the local working tree. The gate and remaining risks are
+recorded in the [offline test plan](OFFLINE_TEST_PLAN.md#v132-final-stabilization).
 
 Adds Settings → **Application Update / Update Aplikasi**. An "update" is
 the deployed static app at the same origin and path the app was opened
@@ -221,8 +227,11 @@ updater and nothing on disk is changed.
   app will reload and that uploaded files, cleaning results, and
   session-scoped approvals/confirmations will be lost (local List DT,
   pending sync, and preferences persist). Cancel changes nothing.
-- Activation is refused while cleaning or a List DT update/save/sync is in
-  flight (`js/core/operation-activity.js`, wrapping the real operations).
+- Activation is refused while upload processing, cleaning, or a List DT
+  update/save/sync is in flight. The app checks tracked activity before
+  confirmation and immediately before requesting activation. For OBS-1,
+  tracking starts at file selection or drop, covers acceptance and
+  rejection, and overlaps with automatically triggered cleaning.
 - The waiting worker itself refuses activation while any other window of
   the app is open; the operator closes the others or simply closes all
   windows and reopens. This is the one narrowly scoped exception to the

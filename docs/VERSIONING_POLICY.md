@@ -1,40 +1,32 @@
 # Versioning Policy
 
-**Document status:** V2-0 GATE PASS. V2-1 (App Version Display) implemented,
-awaiting Supervisor V2-1 GATE review.
-**Baseline commit:** `5c6482b`.
+**Document status:** v1.3.2 Supervisor Validation Gate PASS.
+**Current baseline:** `5fbe027`.
 
-This document establishes the policy for how this repository names,
-tracks, and displays version identifiers. It does **not** assign a new
-release version. Where the repository's current evidence was ambiguous,
-the ambiguity was recorded explicitly (§2) and has since been resolved by
-an explicit Supervisor decision (§2.4) rather than by guessing.
+This policy governs application versioning, phase naming, and status
+reporting. Sections 0–2 preserve the V2-0 audit and its resolution.
+Section 3 defines the current policy.
 
-## 0a. Current status update — v1.3.2 (Builder record, awaiting Supervisor review)
+## 0a. Current status — v1.3.2
 
-The §0 table below is the historical V2-0 record and is kept as-is. Since
-then `config/app-config.json` advanced to `1.3.1` (commit `7dbd4b7`,
-"fix(esg): add GEN buyer mapping and bump version to v1.3.1"), and the
-v1.3.2 working-tree change (user-controlled application updates) sets it
-to `1.3.2`:
+Commit `7dbd4b7` recorded application version `1.3.1`. Commit
+`5fbe027` is the v1.3.2 baseline for user-controlled application updates.
 
 | Item | Value |
 |---|---|
-| Latest actual Git-tagged release | `v1.0.3` (unchanged) |
-| Application version at HEAD `7dbd4b7` | `1.3.1` — not tagged |
-| Application version in the v1.3.2 working tree | `1.3.2` — **not committed, not tagged, not released, not deployed** |
-| Git tag corresponding to `1.3.1` or `1.3.2` | **none** |
-| Authoritative source for the application version | `config/app-config.json` (unchanged) |
+| Latest Git-tagged release in the repository record | `v1.0.3` |
+| Application version at HEAD and in the working tree | `1.3.2`, read from `config/app-config.json` |
+| Git tag corresponding to `1.3.1` or `1.3.2` | None in the local repository |
+| OBS-1 correction | Approved by the Supervisor. Local and uncommitted, with no push, tag, release, or deployment. |
+| v1.3.2 Supervisor Validation Gate | PASS. The Supervisor reported MV-01 through MV-11 as PASS. |
 
-`1.3.2` is a PATCH-level increment per §3.4 recorded by the Builder for
-Supervisor review; no tag or release is created or implied. The running
-version is shown in the header and in Settings → Application Update, both
-read from the `config/app-config.json` the window actually loaded (from
-its own cached app-shell revision when offline). A downloaded-but-waiting
-update's version is shown separately and only when that waiting service
-worker reports it from its own precached `config/app-config.json`.
+The header and Settings → Application Update show the running version
+from the `config/app-config.json` the window loaded. When offline, the
+window reads it from its cached app-shell revision. Settings shows the
+waiting update's version when the waiting worker reports it from its own
+precached config.
 
-## 0. Current status (Supervisor-resolved, V2-0 correction pass)
+## 0. Historical status (Supervisor-resolved, V2-0 correction pass)
 
 | Item | Value |
 |---|---|
@@ -50,7 +42,7 @@ part of resolving this status** — `1.3.0` is accepted as the current,
 correctly-untagged development version at this baseline. See §2.4 for the
 full resolution record.
 
-## 1. Four distinct identifiers — do not conflate
+## 1. Historical identifier model
 
 | # | Identifier | Example | Meaning |
 |---|---|---|---|
@@ -64,7 +56,7 @@ into, application version `2.0.0` (identifier B), or a `v2.0.0` git tag
 (identifier D).** They are independent axes. A workstream can span many patch/minor releases, and a
 release can ship with no active workstream label at all.
 
-## 2. Audit findings (CURRENT repository state, as of baseline `5c6482b`)
+## 2. Historical audit findings (baseline `5c6482b`)
 
 This section is a factual record of what the audit found. It is
 deliberately not reconciled into a single clean narrative, because the
@@ -171,32 +163,18 @@ recorded here as the authoritative interpretation:
   number. It only corrects documentation that stated a false current
   status.
 
-Items 3 and 4 remain **open** and are not resolved by this pass — see
-§4.
+Items 3 and 4 remained open at the time of this audit.
 
-## 3. Policy going forward (mixed status — see each subsection)
+## 3. Current versioning policy
 
 ### 3.1 Single source of truth
 
-`config/app-config.json`'s `"version"` field is designated the single
-authoritative source of truth for the application version. This is now
-confirmed by explicit Supervisor decision (§2.4), not merely proposed.
-Reasons:
+`config/app-config.json`'s `"version"` field is the authoritative
+application version. The app reads it at runtime through
+`loadAppConfig()`. A planned version becomes the running version only
+when the app loads config carrying that value.
 
-- It is already loaded at runtime (`js/core/app-settings.js`).
-- It requires no build step to update (consistent with the project's
-  no-build-step architecture, `docs/INFRASTRUCTURE_BLUEPRINT.md`).
-- A single JSON field avoids hardcoding the same version independently in
-  multiple UI/docs/code locations (the preferred architectural direction
-  for this workstream).
-
-The version-status ambiguity that previously blocked V2-1 (§2.3 items 1–2)
-was resolved as of the V2-0 correction pass, with no code change made in
-that pass. V2-1 (actually reading and displaying this field in the UI) has
-since been implemented — a small header subtitle in `index.html`/
-`css/app.css`/`js/main.js` — and awaits Supervisor V2-1 GATE review.
-
-### 3.2 How the UI consumes it (IMPLEMENTED — V2-1)
+### 3.2 Running version display (implemented and approved in V2-1)
 
 The UI-displayed version (identifier C) is read from
 `config/app-config.json` at load time through the existing
@@ -208,88 +186,43 @@ omitted entirely, consistent with `loadAppConfig()`'s existing fallback to
 `{}` on fetch failure — it never blocks cleaning or shows a stale
 hardcoded value in its place.
 
-**Display string (V2-1, implemented):** `v1.3.0` — the current
-`config/app-config.json` version prefixed with `v`, and nothing else. Per
-Supervisor decision, the application header displays only the application
-version; the active workstream label (identifier A) must never appear
-beside it in the header, so the two identifiers cannot be read as a
-single conflated string. The workstream label remains documentation/
-roadmap metadata only (`docs/OFFLINE_V2_ROADMAP.md`). Rendered as a small
-muted subtitle directly beneath the app title in the header
-(`#app-version-subtitle`).
+The header subtitle (`#app-version-subtitle`) displays the app's
+version prefixed with `v`, currently `v1.3.2`. Phase descriptions
+belong in the roadmap. The update panel reads the running version from
+the same config and displays a waiting version only when reported by
+the waiting service worker.
 
-### 3.3 How README/release documentation should refer to it (PLANNED)
+### 3.3 Status reporting
 
-- README's status line must name both the latest tagged release (D,
-  `v1.0.3`) and the current untagged application version (B, `1.3.0`) —
-  never a workstream label (A) in place of either.
-- `docs/RELEASE_CHECKLIST.md` is historical: it predates the `v1.0.0`–
-  `v1.0.3` tags it describes as "in progress." This correction pass adds
-  a status note to the top of that document pointing to this policy
-  rather than rewriting its checklist body (see §2.4 and this
-  correction's file list).
-- Workstream documents (like `docs/OFFLINE_V2_ROADMAP.md`) must always
-  describe themselves as a workstream, and must not state or imply a
-  target release version unless one has been explicitly approved
-  elsewhere.
+Report the application version, Git tag, release, and deployment
+separately. Read the application version from the relevant commit or
+working tree, verify tags against Git, and report release and deployment
+only when there is evidence of publication or rollout, respectively.
+Identify any uncommitted correction separately from its baseline.
+README records the current application version and the latest tagged
+release. The historical release checklist remains a record of its time.
 
-### 3.4 SemVer increment rules (PLANNED policy, for future releases)
+### 3.4 Supervisor-approved version sequence
 
-Standard Semantic Versioning 2.0.0 applies:
+The [development roadmap](DEVELOPMENT_ROADMAP.md) records the approved
+sequence `v1.3.2` → `v1.4.1` → `v1.4.2`. Final validation and release
+both target `v1.4.2`. The Supervisor explicitly approved these numbers
+for the listed feature additions as an exception to strict Semantic
+Versioning increment conventions. Use the approved numbers for this
+roadmap.
 
-- **MAJOR** increments on a breaking change to output schema/columns, a
-  breaking change to supported input file formats/profiles, or removal of
-  a previously-supported profile (HYNC/SLNC/ESG) or protected behavior
-  listed in `docs/OFFLINE_V2_ROADMAP.md` §6.
-- **MINOR** increments on backward-compatible new functionality — e.g. a
-  new validation category (as D010/D011/D012 were, informally), a new UI
-  capability, OFFLINE-1, or OFFLINE-2 landing.
-- **PATCH** increments on backward-compatible bug fixes with no schema,
-  behavior-surface, or new-capability change.
-- **Prerelease identifiers** (e.g. `-rc.1`, `-pilot`, `-predeploy`) are
-  appended per SemVer §9 for versions under active validation before a
-  final tag — consistent with existing informal usage such as
-  `v1.0.1-predeploy` seen in `docs/CLEANING_LOGIC_SPEC.md`.
+### 3.5 Tags and release gates
 
-### 3.5 Relationship between git tag and displayed version (PLANNED policy)
+A release tag must point to the approved release commit, with a version
+that matches `config/app-config.json` at that commit. A Supervisor
+validation PASS records the gate outcome. Record any later tag,
+publication, and deployment as separate events.
 
-- A git tag (D) is only created for a version that has actually completed
-  its release checklist/gate.
-- The UI-displayed version (C) must always match `config/app-config.json`
-  (B) at the commit it was built from; a git tag (D) is only meaningful
-  if it points at the exact commit where `app-config.json`'s `version`
-  field was bumped to match. A tag pointing at a commit whose
-  `app-config.json` shows a different version is a **mixed-version**
-  condition (see `docs/OFFLINE_RISK_REGISTER.md`, risk: mixed application
-  versions) and must not happen.
+### 3.6 Development phase naming
 
-### 3.6 Rule preventing workstream/release confusion
-
-- Any document, commit message, or UI string that names a workstream
-  (e.g. "V2 — Offline & PWA Readiness") must not, in the same breath,
-  state or imply a release version number unless that number has been
-  independently confirmed against `config/app-config.json` and, where
-  applicable, a git tag.
-- "V2 OFFLINE & PWA COMPLETE" (the workstream's own completion milestone,
-  `docs/OFFLINE_V2_ROADMAP.md` §12) is not, by itself, grounds to tag or
-  claim release version `v2.0.0`. Any release version at that point
-  follows §3.4 above from whatever the release version was immediately
-  before the workstream completed.
-
-## 4. Explicitly not decided by this document
-
-- Whether `config/app-config.json`'s current `"1.3.0"` should ever be
-  formally tagged as `v1.3.0`, and if so, when and by whom (§2.3 item 3 —
-  still open; the Supervisor's §2.4 decision confirms `1.3.0` as the
-  current value and its source of truth, but does not authorize creating
-  a tag for it).
-- Any new release version number for future work, including anything in
-  the V2 workstream.
-- Whether V2-1 GATE PASS should be recorded — V2-1 (the UI version
-  display, §3.2) is implemented and awaiting Supervisor gate review, not
-  yet gate-approved. OFFLINE-1 and OFFLINE-2 remain PLANNED / NOT STARTED
-  and may not begin before V2-1 GATE passes.
-
-Resolved by the Supervisor in this correction pass (see §2.4): the latest
-tagged release is `v1.0.3`; the current application version at HEAD is
-`1.3.0` and is correctly untagged; `V2` remains a workstream label only.
+Each new development phase must name its explicit target application
+version and use that version as its workstream identifier. Phase numbers
+and descriptions in the roadmap can clarify scope under that target.
+Independent numbered workstreams such as V2, V3, and V4 are retired
+for future development. Historical names, including V2, V2-0, V2-1,
+OFFLINE-1, and OFFLINE-2, remain in the records of those completed phases.

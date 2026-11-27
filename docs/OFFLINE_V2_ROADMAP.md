@@ -1,5 +1,9 @@
 # V2 Workstream Roadmap — Offline & PWA Readiness
 
+This roadmap preserves the completed V2 workstream as a historical
+record. The [development roadmap](DEVELOPMENT_ROADMAP.md) defines the
+approved scope for future versioned phases.
+
 **Document status:** V2-0 PASS. V2-1 PASS. OFFLINE-1 PASS. OFFLINE-2
 PASS. **PWA OFFLINE REGRESSION GATE: PASS.** **V2 — Offline & PWA
 Readiness: COMPLETE.** Genuine manual browser full-offline validation
@@ -14,11 +18,9 @@ the full scenario-by-scenario record.
 **OFFLINE-1 starting commit:** `6165493` (`feat(ui): display application version in header`) — identical to `5c6482b` on every cleaning/validation/List DT join code path (only docs, `README.md`, `index.html`, `css/app.css`, and the V2-1 header subtitle in `js/main.js` changed in between).
 **OFFLINE-2 starting commit:** `c2e1f93` (`feat(offline): bundle validated List DT fallback`) — the approved OFFLINE-1 implementation commit; see §9 for the baseline chain.
 
-Completion of this workstream does **not** assign a new application
-version, SemVer bump, or Git tag. `config/app-config.json`'s `"version"`
-remains `1.3.0`, correctly untagged, per `docs/VERSIONING_POLICY.md`. "V2"
-remains a workstream label only — see §"Naming clarification" below and
-`docs/VERSIONING_POLICY.md` §3.6.
+At completion, the application version was `1.3.0` and the milestone
+created no Git tag. "V2" is the historical workstream name. See
+`docs/VERSIONING_POLICY.md` §3.6 for current phase naming policy.
 
 ## Naming clarification (read first)
 
@@ -361,20 +363,18 @@ those specific browser scenarios were executed here.
 
 ### V2 OFFLINE & PWA COMPLETE [REACHED]
 
-Both the OFFLINE REGRESSION GATE and the PWA OFFLINE REGRESSION GATE have
-passed (Supervisor decision) — this milestone is reached. It marks
-completion of the *workstream* only, not automatically a new application
-version or Git tag. `config/app-config.json`'s `"version"` remains
-`1.3.0`, unchanged and correctly untagged; no tag was created by this
-decision. A version/tag decision, if any, is separate and follows
-`docs/VERSIONING_POLICY.md` §3.6.
+Both the OFFLINE REGRESSION GATE and the PWA OFFLINE REGRESSION GATE
+passed by Supervisor decision. The milestone closed the workstream at
+application version `1.3.0`. No tag was created at the milestone.
 
-### Post-workstream change — v1.3.2 user-controlled application updates [IMPLEMENTED, Supervisor review PENDING]
+### Post-workstream change — v1.3.2 user-controlled application updates [SUPERVISOR GATE PASS]
 
-Not a new V2 phase; recorded here because it amends the OFFLINE-2 update
-lifecycle above. Built on HEAD `7dbd4b7` (application version `1.3.1`);
-`config/app-config.json` is `1.3.2` in the working tree (not committed,
-tagged, or deployed).
+The user-controlled update baseline was built on `7dbd4b7` (v1.3.1) and
+committed as `5fbe027` (v1.3.2). The approved OBS-1 correction remains
+local and uncommitted, with no push, tag, release, or deployment. The
+Supervisor reported MV-01 through MV-11 as PASS. The
+[final validation record](OFFLINE_TEST_PLAN.md#v132-final-stabilization)
+includes the automated and Builder browser results.
 
 - **Authorized exception (narrow):** the OFFLINE-2 rule "no
   `self.skipWaiting()`" is relaxed for exactly one path — a WAITING worker
@@ -384,11 +384,19 @@ tagged, or deployed).
   itself verifies that this window is the only open window of the app in
   its scope. No `clients.claim()`, no skipWaiting in install/activate/
   fetch, no automatic reload (the requesting page reloads itself once).
-- **Safeguards:** confirmation with explicit session-data-loss warning;
-  refusal while cleaning/List DT update/save/sync is in flight (tracked at
-  the operations' source); worker-level other-window refusal (controlled
+- **Safeguards:** confirmation with explicit session-data-loss warning,
+  refusal while upload processing, cleaning, or List DT update/save/sync
+  is in flight, worker-level other-window refusal (controlled
   and uncontrolled windows); bounded timeouts with visible failure and
   retry or close/reopen guidance; precache bypasses the HTTP cache.
+- **OBS-1:** upload tracking spans selection or drop through acceptance
+  or rejection. Cleaning starts under its own tracker before the upload
+  tracker clears. The Supervisor approved the correction.
+- **Residual risks:** the unexplained crossing-navigation failure remains
+  unresolved and conditionally accepted as an availability risk. The
+  observed Chromium activation delay of about five minutes remains a
+  known limitation. See the
+  [risk register](OFFLINE_RISK_REGISTER.md#v132-residual-risks).
 - **Revision isolation (REVISE pass, after the Supervisor reproduced
   mixing in the first submission):** every navigation persists "page id →
   revision cache" (lifecycle metadata only) before returning `index.html`;

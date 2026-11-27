@@ -23,11 +23,12 @@ upon (improved validation), and keeps those two concerns separate.
 ```text
 samples/hync/16-05-2026 PAGI B.xlsx
 samples/slnc/16-05-2026 PAGI B SLNC.xlsx
-samples/esg/(Data Timbangan Ore 16 Mei 2026) DAY SHIFT.xlsx
+samples/esg/(Data Timbangan Ore 16 Mei  2026) DAY SHIFT.xlsx
 ```
 
 All three files represent Day Shift input for the same operational date,
-2026-05-16, one per profile.
+2026-05-16, one per profile. The ESG filename contains two spaces between
+`Mei` and `2026`. The workbooks are local, gitignored inputs.
 
 ---
 
