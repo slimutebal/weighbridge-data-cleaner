@@ -49,6 +49,9 @@ export function formatOutputCell(row, column, decimalSeparator) {
   if (column === "Datetime" && value instanceof Date) {
     return formatDateOnly(value);
   }
+  if (column === "Loaded Datetime" || column === "Empty Datetime") {
+    return value instanceof Date ? formatFullDatetime(value) : "";
+  }
   if (column === "Net" && typeof value === "number") {
     return formatDecimal(value, decimalSeparator);
   }

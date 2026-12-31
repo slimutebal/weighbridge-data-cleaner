@@ -1,7 +1,7 @@
 # Versioning Policy
 
-**Document status:** v1.4.1 Final Supervisor Gate PASS. Manual commit and push pending.
-**Current baseline:** `1f6ce65`.
+**Document status:** v2.0.0 Operational Release 2027 (Output Schema Extension) implemented on the v1.4.1 baseline; awaiting review. Not committed.
+**Current baseline:** `37ae278` (v1.4.1).
 
 This policy governs application versioning, phase naming, and status
 reporting. Sections 0–2 preserve the V2-0 audit and its resolution.
@@ -12,18 +12,20 @@ Section 3 defines the current policy.
 Commit `7dbd4b7` recorded application version `1.3.1`. Commit
 `5fbe027` added v1.3.2 user-controlled application updates. Commit
 `1f6ce65` finalized v1.3.2 and incorporated the approved OBS-1 correction.
+Commit `37ae278` recorded application version `1.4.1`.
 
 | Item | Value |
 |---|---|
 | Latest Git-tagged release in the repository record | `v1.0.3` |
-| Application version at HEAD | `1.3.2` at `1f6ce65` |
-| Application version in the working tree | `1.4.1`, read from `config/app-config.json` |
-| Working-tree `CACHE_REVISION` | `58c1a059088cb27b`, verified against the computed app-shell fingerprint |
-| Git tag corresponding to `1.3.1`, `1.3.2`, or `1.4.1` | None in the local repository |
+| Application version at HEAD | `1.4.1` at `37ae278` |
+| Application version in the working tree | `2.0.0`, read from `config/app-config.json` |
+| Working-tree `CACHE_REVISION` | `b24f338f0c94ab09`, computed with `tests/helpers/print-cache-revision.mjs` from LF-normalized (`.gitattributes`) sources |
+| Git tag corresponding to `1.3.1`, `1.3.2`, `1.4.1`, or `2.0.0` | None in the local repository |
 | OBS-1 correction | Approved by the Supervisor and included in the v1.3.2 baseline. |
 | v1.3.2 Supervisor Validation Gate | PASS. The Supervisor reported MV-01 through MV-11 as PASS. |
 | v1.4.1 Final Supervisor Gate | PASS. DI-01 through DI-07 approved. Manual validation PASS confirmed by the operator. [Validation record](OFFLINE_TEST_PLAN.md#v141-final-supervisor-gate) |
-| v1.4.1 repository state | Approved working tree. Manual commit and push pending. |
+| v1.4.1 repository state | Committed as `37ae278`. |
+| v2.0.0 | Operational Release 2027. Supervisor-approved application version. Scope: append `Loaded Datetime` and `Empty Datetime` to the clean data output ([specification §23](CLEANING_LOGIC_SPEC.md#23-loaded-and-empty-datetime-output-columns-v200)). Working tree only; review pending. |
 
 The header and Settings → Application Update show the running version
 from the `config/app-config.json` the window loaded. When offline, the
@@ -60,6 +62,12 @@ full resolution record.
 into, application version `2.0.0` (identifier B), or a `v2.0.0` git tag
 (identifier D).** They are independent axes. A workstream can span many patch/minor releases, and a
 release can ship with no active workstream label at all.
+
+*Update (v2.0.0):* application version `2.0.0` is now explicitly approved
+by the Supervisor as the Operational Release 2027 (§3.4). It is a
+release number chosen on its own authority. It is **not** the completion,
+renaming or continuation of the retired "V2 — Offline & PWA Readiness"
+workstream, which keeps its historical name and records unchanged.
 
 ## 2. Historical audit findings (baseline `5c6482b`)
 
@@ -192,7 +200,7 @@ omitted entirely, consistent with `loadAppConfig()`'s existing fallback to
 hardcoded value in its place.
 
 The header subtitle (`#app-version-subtitle`) displays the app's
-version prefixed with `v`, currently `v1.4.1` in the working tree. Phase descriptions
+version prefixed with `v`, currently `v2.0.0` in the working tree. Phase descriptions
 belong in the roadmap. The update panel reads the running version from
 the same config and displays a waiting version only when reported by
 the waiting service worker.
@@ -215,6 +223,11 @@ both target `v1.4.2`. The Supervisor explicitly approved these numbers
 for the listed feature additions as an exception to strict Semantic
 Versioning increment conventions. Use the approved numbers for this
 roadmap.
+
+The Supervisor separately approved `v2.0.0` as the Operational Release
+2027, built on the `v1.4.1` baseline `37ae278` (development phase: Output
+Schema Extension). The planned `v1.4.2` phases remain planned and are not
+superseded or renumbered by this approval.
 
 ### 3.5 Tags and release gates
 

@@ -3,7 +3,12 @@ import {
   buildHeaderMap,
   sliceBlocks,
 } from "../../core/schema-detector.js";
-import { getSourceTimestamp, getReportDate, toDateKey } from "../../core/datetime-utils.js";
+import {
+  getSourceTimestamp,
+  getSourceOwnDateTime,
+  getReportDate,
+  toDateKey,
+} from "../../core/datetime-utils.js";
 import { sourceRowId as getSourceRowId, hasTicket } from "../../core/source-ledger.js";
 import { cleanNet } from "../../core/reconciliation-weight.js";
 import {
@@ -22,6 +27,7 @@ const REQUIRED_HEADERS = [
 ];
 const DATE_HEADER = "TANGGAL";
 const TIMESTAMP_HEADER = "JAM TIMBANG ISI";
+const EMPTY_TIMESTAMP_HEADER = "JAM TIMBANG KOSONG";
 const NOTA_HEADER = "NO.NOTA";
 const DT_ID_HEADER = "NO. DT";
 const GROSS_HEADER = "TIMBANGAN ISI";
@@ -93,6 +99,7 @@ export function clean(workbook, { joinContractor, listDt, weightIntegrityConfig,
   blocks.forEach(({ headerIndex, dataStart, dataEnd }) => {
     const headerMap = buildHeaderMap(normalizedRows[headerIndex]);
     const timestampColumn = headerMap[TIMESTAMP_HEADER];
+    const emptyTimestampColumn = headerMap[EMPTY_TIMESTAMP_HEADER];
     const dateColumn = headerMap[DATE_HEADER];
     const notaColumn = headerMap[NOTA_HEADER];
     const dtIdColumn = headerMap[DT_ID_HEADER];
@@ -116,6 +123,11 @@ export function clean(workbook, { joinContractor, listDt, weightIntegrityConfig,
       );
 
       if (!timestamp) continue;
+
+      // Pass-through source datetime of the empty weighing. Display data only:
+      // a missing or invalid value stays blank and never affects eligibility.
+      const emptyTimestamp =
+        emptyTimestampColumn !== undefined ? getSourceOwnDateTime(row[emptyTimestampColumn]) : null;
 
       // Operational report date comes from TANGGAL (report date), never
       // from JAM TIMBANG ISI's own date — a Night Shift file's row
@@ -173,6 +185,8 @@ export function clean(workbook, { joinContractor, listDt, weightIntegrityConfig,
         "PILE ID": pileId,
         Source: normalizeEsgSourceSeparators(source),
         Grade: grade,
+        "Loaded Datetime": timestamp,
+        "Empty Datetime": emptyTimestamp,
         Profile: PROFILE_ID,
         _timestamp: timestamp,
         _sourceRowId: sourceRowId,

@@ -132,6 +132,17 @@ export function getSourceTimestamp(dateRaw, timestampRaw) {
   return isReportDate(timestamp) ? timestamp : null;
 }
 
+// Strict source datetime for the pass-through Empty Datetime output column
+// (v2.0.0). The cell must carry its OWN calendar date and time: it is never
+// completed with the report date, so a midnight-crossing weighing keeps its
+// real date. Time-only, missing, or unparseable cells return null (blank
+// output) — nothing is fabricated and no row is ever rejected because of it.
+export function getSourceOwnDateTime(raw) {
+  if (!plausibleSourceDateTime(raw)) return null;
+  const parsed = parseCellDateTime(raw);
+  return isReportDate(parsed) ? parsed : null;
+}
+
 export function getReportDate(dateRaw, timestamp) {
   const declaredDate = plausibleSourceDateTime(dateRaw) ? parseCellDateTime(dateRaw) : null;
   return isReportDate(declaredDate) ? declaredDate : timestamp;

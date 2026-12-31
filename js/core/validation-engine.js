@@ -1,4 +1,5 @@
 import { WEIGHT_ISSUE_CODES } from "./weight-integrity.js";
+import { classifyWeighingDatetimeRow, DATETIME_PAIR_STATUS } from "./weighing-datetime.js";
 
 export function computeGroupValidation(group) {
   const rows = group.rows;
@@ -83,6 +84,17 @@ export function computeGroupValidation(group) {
     (row) => row._lowNetWeight && row._lowNetWeight.issueCode
   );
 
+  // Weighing Datetime Conflict (v2.0.0): Loaded Datetime later than Empty
+  // Datetime, compared on the existing parsed Date values. Rows with a
+  // missing/invalid timestamp are "not verifiable" — counted for information
+  // only, never as valid and never blocking.
+  const datetimeConflictRows = rows.filter(
+    (row) => classifyWeighingDatetimeRow(row) === DATETIME_PAIR_STATUS.CONFLICT
+  );
+  const datetimeNotVerifiableCount = rows.filter(
+    (row) => classifyWeighingDatetimeRow(row) === DATETIME_PAIR_STATUS.NOT_VERIFIABLE
+  ).length;
+
   return {
     reconciliation,
     rawRowCount: reconciliation?.rawRowCount ?? null,
@@ -122,5 +134,8 @@ export function computeGroupValidation(group) {
     grossBelowTareRows,
     lowNetWeightCount: lowNetWeightRows.length,
     lowNetWeightRows,
+    datetimeConflictCount: datetimeConflictRows.length,
+    datetimeConflictRows,
+    datetimeNotVerifiableCount,
   };
 }

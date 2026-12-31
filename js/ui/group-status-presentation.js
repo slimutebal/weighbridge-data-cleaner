@@ -65,6 +65,11 @@ export function buildBlockingSummaryText(validation) {
   if (unresolvedLowNetCount > 0) {
     items.push(t("blockingSummary.lowNetWeight", { count: unresolvedLowNetCount }));
   }
+  const unresolvedDatetimeConflictCount =
+    validation.unresolvedDatetimeConflictCount ?? validation.datetimeConflictCount ?? 0;
+  if (unresolvedDatetimeConflictCount > 0) {
+    items.push(t("blockingSummary.datetimeConflict", { count: unresolvedDatetimeConflictCount }));
+  }
   if (validation.unmatchedDtCount > 0) {
     items.push(t("blockingSummary.unmatchedDt", { count: validation.unmatchedDtCount }));
   }

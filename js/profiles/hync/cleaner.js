@@ -3,7 +3,12 @@ import {
   buildHeaderMap,
   rowContainsMarker,
 } from "../../core/schema-detector.js";
-import { getSourceTimestamp, getReportDate, toDateKey } from "../../core/datetime-utils.js";
+import {
+  getSourceTimestamp,
+  getSourceOwnDateTime,
+  getReportDate,
+  toDateKey,
+} from "../../core/datetime-utils.js";
 import { sourceRowId as getSourceRowId, hasTicket } from "../../core/source-ledger.js";
 import { cleanNet } from "../../core/reconciliation-weight.js";
 import {
@@ -34,6 +39,7 @@ const TARE_HEADER = "皮重";
 const NET_HEADER = "净重";
 const DATE_HEADER = "日期";
 const TIMESTAMP_HEADER = "毛重时间";
+const EMPTY_TIMESTAMP_HEADER = "皮重时间";
 const SPEC_HEADER = "规格";
 const PROFILE_ID = "HYNC";
 
@@ -57,6 +63,7 @@ export function clean(workbook, { joinContractor, listDt, weightIntegrityConfig,
   );
   const markerColumn = markerHeader !== undefined ? headerMap[markerHeader] : -1;
   const timestampColumn = headerMap[TIMESTAMP_HEADER];
+  const emptyTimestampColumn = headerMap[EMPTY_TIMESTAMP_HEADER];
   const dateColumn = headerMap[DATE_HEADER];
   const serialColumn = headerMap[SERIAL_HEADER];
   const dtIdColumn = headerMap[DT_ID_HEADER];
@@ -91,6 +98,10 @@ export function clean(workbook, { joinContractor, listDt, weightIntegrityConfig,
       dateColumn !== undefined ? row[dateColumn] : undefined,
       row[timestampColumn]
     );
+    // Pass-through source datetime of the empty (tare) weighing. Display data
+    // only: a missing or invalid value stays blank and never affects eligibility.
+    const emptyTimestamp =
+      emptyTimestampColumn !== undefined ? getSourceOwnDateTime(row[emptyTimestampColumn]) : null;
     const serial = serialColumn !== undefined ? row[serialColumn] : undefined;
     const hasTicketId = hasTicket(serial);
 
@@ -161,6 +172,8 @@ export function clean(workbook, { joinContractor, listDt, weightIntegrityConfig,
       "PILE ID": pileId,
       Source: source,
       Grade: grade,
+      "Loaded Datetime": timestamp,
+      "Empty Datetime": emptyTimestamp,
       Profile: PROFILE_ID,
       _timestamp: timestamp,
       _rawDtId: dtIdRaw,

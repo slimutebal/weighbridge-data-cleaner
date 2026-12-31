@@ -12,6 +12,12 @@ import { getApproval, revokeException, weightExceptionKeyFields } from "../core/
 import { openWeightExceptionDialog } from "./weight-exception-dialog.js";
 import { getLowNetApproval, revokeLowNetException, lowNetExceptionKeyFields } from "../core/low-net-weight-store.js";
 import { openLowNetWeightDialog } from "./low-net-weight-dialog.js";
+import {
+  getDatetimeConflictApproval,
+  revokeDatetimeConflict,
+  datetimeConflictKeyFields,
+} from "../core/datetime-conflict-store.js";
+import { openDatetimeConfirmDialog, openContactWeighbridgeDialog } from "./datetime-conflict-dialog.js";
 import { OUTPUT_COLUMN_ORDER } from "../core/tsv-exporter.js";
 import { getGroupKey } from "../core/group-key.js";
 import { openViewAllRowsModal } from "./view-all-modal.js";
@@ -623,6 +629,202 @@ function renderLowNetWeightIssues(container, group, decimalSeparator, groupId, e
   container.appendChild(details);
 }
 
+function createDatetimeConflictSummary(effectiveValidation) {
+  const wrap = document.createElement("div");
+  wrap.className = "weight-exception-summary";
+  [
+    [t("validation.datetimeConflictTotal"), effectiveValidation.totalDatetimeConflictCount],
+    [t("validation.datetimeConflictUnresolved"), effectiveValidation.unresolvedDatetimeConflictCount],
+    [t("validation.datetimeConflictConfirmed"), effectiveValidation.confirmedDatetimeConflictCount],
+  ].forEach(([label, value]) => {
+    const item = document.createElement("span");
+    item.className = "weight-exception-summary-item";
+    const labelEl = document.createElement("span");
+    labelEl.className = "weight-exception-summary-label";
+    labelEl.textContent = `${label}: `;
+    const valueEl = document.createElement("span");
+    valueEl.className = "weight-exception-summary-value";
+    valueEl.textContent = String(value);
+    item.appendChild(labelEl);
+    item.appendChild(valueEl);
+    wrap.appendChild(item);
+  });
+  return wrap;
+}
+
+// Resolution Status + Action cells for one Weighing Datetime Conflict row.
+// Confirm Original Data / Revoke follow the low-net row pattern; Contact
+// Weighbridge is always available (it only prepares a message and never
+// resolves anything).
+function buildDatetimeConflictCells(row, groupId, onChanged) {
+  const statusTd = document.createElement("td");
+  const actionTd = document.createElement("td");
+
+  const keyFields = datetimeConflictKeyFields(groupId, row);
+  const approval = getDatetimeConflictApproval(keyFields);
+
+  if (approval) {
+    const statusWrap = document.createElement("div");
+    statusWrap.className = "resolution-status resolution-status-approved";
+    const statusLine = document.createElement("div");
+    statusLine.textContent = t("datetimeConflict.statusConfirmed");
+    statusWrap.appendChild(statusLine);
+    const detailLine = document.createElement("div");
+    detailLine.className = "resolution-status-detail";
+    detailLine.textContent = t("datetimeConflict.statusConfirmedDetail", {
+      confirmedBy: approval.confirmedBy || "—",
+      reference: approval.confirmationReference,
+      time: new Date(approval.confirmedAt).toLocaleString(),
+    });
+    statusWrap.appendChild(detailLine);
+    statusTd.appendChild(statusWrap);
+
+    const revokeBtn = document.createElement("button");
+    revokeBtn.type = "button";
+    revokeBtn.className = "btn-secondary";
+    revokeBtn.textContent = t("weightException.revoke");
+    revokeBtn.addEventListener("click", () => {
+      revokeDatetimeConflict(keyFields);
+      if (onChanged) onChanged();
+    });
+    actionTd.appendChild(revokeBtn);
+  } else {
+    const statusWrap = document.createElement("span");
+    statusWrap.className = "resolution-status resolution-status-unresolved";
+    statusWrap.textContent = t("datetimeConflict.statusUnresolved");
+    statusTd.appendChild(statusWrap);
+
+    const confirmBtn = document.createElement("button");
+    confirmBtn.type = "button";
+    confirmBtn.className = "btn-secondary";
+    confirmBtn.textContent = t("datetimeConflict.confirmOriginal");
+    confirmBtn.addEventListener("click", () => {
+      openDatetimeConfirmDialog({ row, groupId }, onChanged, confirmBtn);
+    });
+    actionTd.appendChild(confirmBtn);
+  }
+
+  const contactBtn = document.createElement("button");
+  contactBtn.type = "button";
+  contactBtn.className = "btn-secondary";
+  contactBtn.textContent = t("datetimeConflict.contact");
+  contactBtn.addEventListener("click", () => openContactWeighbridgeDialog({ row }, contactBtn));
+  actionTd.appendChild(contactBtn);
+
+  return [statusTd, actionTd];
+}
+
+// Weighing Datetime Conflict (v2.0.0) is its own dedicated panel — one table
+// for the whole group, one row per conflicting source row, rendered only
+// when at least one row has Loaded Datetime later than Empty Datetime. Both
+// timestamps are shown exactly as sourced and the row stays visible (and
+// unchanged) in Clean Data Preview regardless of resolution state.
+function renderDatetimeConflictIssues(container, group, groupId, effectiveValidation, onChanged) {
+  const rows = group.validation.datetimeConflictRows;
+  const notVerifiableCount = group.validation.datetimeNotVerifiableCount || 0;
+  if ((!rows || !rows.length) && !notVerifiableCount) return;
+
+  if (!rows || !rows.length) {
+    // Informational only: pairs that could not be checked, no conflicts.
+    const note = document.createElement("p");
+    note.className = "placeholder-text";
+    note.textContent = t("profile.datetimeNotVerifiableNote", { count: notVerifiableCount });
+    container.appendChild(note);
+    return;
+  }
+
+  const hasUnresolved = effectiveValidation.unresolvedDatetimeConflictCount > 0;
+
+  const details = document.createElement("details");
+  details.className = hasUnresolved ? "blocking-issues-details" : "info-details";
+  details.open = hasUnresolved;
+
+  const summary = document.createElement("summary");
+  summary.textContent = hasUnresolved
+    ? t("profile.datetimeConflictHeading", { count: rows.length })
+    : t("profile.datetimeConflictConfirmedHeading", { count: rows.length });
+  details.appendChild(summary);
+
+  const body = document.createElement("div");
+  body.className = hasUnresolved ? "blocking-issues-body" : "info-details-body";
+
+  const note = document.createElement("p");
+  note.className = "placeholder-text";
+  if (hasUnresolved) {
+    note.appendChild(document.createTextNode(t("datetimeConflict.warningLine1")));
+    note.appendChild(document.createElement("br"));
+    note.appendChild(document.createTextNode(t("datetimeConflict.warningLine2")));
+  } else {
+    note.textContent = t("profile.datetimeConflictConfirmedNote");
+  }
+  body.appendChild(note);
+
+  if (notVerifiableCount > 0) {
+    const info = document.createElement("p");
+    info.className = "placeholder-text";
+    info.textContent = t("profile.datetimeNotVerifiableNote", { count: notVerifiableCount });
+    body.appendChild(info);
+  }
+
+  body.appendChild(createDatetimeConflictSummary(effectiveValidation));
+
+  const wrap = document.createElement("div");
+  wrap.className = "summary-table-wrap";
+
+  const table = document.createElement("table");
+  table.className = "summary-table";
+
+  const columns = [
+    t("profile.datetimeProfileColumn"),
+    t("profile.datetimeReportDateColumn"),
+    t("profile.datetimeShiftColumn"),
+    "NO.NOTA",
+    "NO. DT",
+    "PILE ID",
+    t("profile.datetimeLoadedColumn"),
+    t("profile.datetimeEmptyColumn"),
+    t("profile.weightIntegrityStatusColumn"),
+    t("profile.weightIntegrityActionColumn"),
+  ];
+  const thead = document.createElement("thead");
+  const headRow = document.createElement("tr");
+  columns.forEach((label) => {
+    const th = document.createElement("th");
+    th.textContent = label;
+    headRow.appendChild(th);
+  });
+  thead.appendChild(headRow);
+  table.appendChild(thead);
+
+  const tbody = document.createElement("tbody");
+  rows.forEach((row) => {
+    const tr = document.createElement("tr");
+    [
+      String(row.Profile ?? group.profile ?? ""),
+      String(row.TANGGAL ?? ""),
+      String(row.Shift ?? ""),
+      String(row["NO.NOTA"] ?? ""),
+      String(row["NO. DT"] ?? ""),
+      String(row["PILE ID"] ?? ""),
+      formatFullDatetime(row["Loaded Datetime"]),
+      formatFullDatetime(row["Empty Datetime"]),
+    ].forEach((text) => {
+      const td = document.createElement("td");
+      td.textContent = text;
+      tr.appendChild(td);
+    });
+    buildDatetimeConflictCells(row, groupId, onChanged).forEach((td) => tr.appendChild(td));
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  wrap.appendChild(table);
+  attachTableScrollIndicators(wrap);
+  body.appendChild(wrap);
+
+  details.appendChild(body);
+  container.appendChild(details);
+}
+
 // Timestamp Window Notes is informational only (never blocking): rendered
 // only when count > 0, collapsed by default (section 9).
 function renderShiftWarningRows(container, group) {
@@ -1076,6 +1278,7 @@ function renderValidationIssuesSection(
   decimalSeparator,
   onWeightExceptionChanged,
   onLowNetExceptionChanged,
+  onDatetimeConflictChanged,
   listDtEndpoint,
   onRecleanRequested
 ) {
@@ -1113,6 +1316,13 @@ function renderValidationIssuesSection(
     effectiveValidation,
     onLowNetExceptionChanged
   );
+  renderDatetimeConflictIssues(
+    container,
+    group,
+    groupKey,
+    effectiveValidation,
+    onDatetimeConflictChanged
+  );
   renderOtherBlockingIssues(container, readiness);
 }
 
@@ -1138,6 +1348,7 @@ function renderSelectedGroup(
     onSelectSection,
     onWeightExceptionChanged,
     onLowNetExceptionChanged,
+    onDatetimeConflictChanged,
     listDtEndpoint,
     onRecleanRequested,
   }
@@ -1181,6 +1392,7 @@ function renderSelectedGroup(
       decimalSeparator,
       onWeightExceptionChanged,
       onLowNetExceptionChanged,
+      onDatetimeConflictChanged,
       listDtEndpoint,
       onRecleanRequested
     );
@@ -1239,6 +1451,8 @@ export function renderProfilePage(
     // that only ever passed onWeightExceptionChanged still gets correct
     // low-net resolution re-rendering with no call-site changes required.
     onLowNetExceptionChanged = onWeightExceptionChanged,
+    // Same re-render + action-bar refresh as the other exception callbacks.
+    onDatetimeConflictChanged = onWeightExceptionChanged,
     listDtEndpoint,
     onRecleanRequested = () => {},
   } = {}
@@ -1263,6 +1477,7 @@ export function renderProfilePage(
     onSelectSection,
     onWeightExceptionChanged,
     onLowNetExceptionChanged,
+    onDatetimeConflictChanged,
     listDtEndpoint,
     onRecleanRequested,
   });

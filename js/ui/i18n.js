@@ -386,6 +386,41 @@ const translations = {
       "No exception is created. This low-Net finding remains unresolved and copy stays blocked until a corrected source file is re-uploaded and cleaning is re-run.",
     "lowNetException.optionB": "Weighbridge team confirms the raw Net can be used",
     "blockingSummary.lowNetWeight": "{{count}} Net <20 t unconfirmed",
+    // Weighing Datetime Integrity (v2.0.0)
+    "validation.datetimeConflictTotal": "Total Weighing Datetime Conflicts",
+    "validation.datetimeConflictUnresolved": "Unresolved Conflicts",
+    "validation.datetimeConflictConfirmed": "Confirmed Conflicts",
+    "validation.datetimeNotVerifiable": "Datetime Pairs Not Verifiable (info)",
+    "blockingSummary.datetimeConflict": "{{count}} weighing datetime conflict unresolved",
+    "profile.datetimeConflictHeading": "Weighing Datetime Conflict ({{count}}) — Operator clarification required",
+    "profile.datetimeConflictConfirmedHeading": "Weighing Datetime Conflict Confirmed ({{count}}) — Original data in use",
+    "profile.datetimeConflictConfirmedNote":
+      "Every conflict below has an operator confirmation that the original timestamps are correct. The chronological conflict itself is still present and stays visible here — no timestamp was changed.",
+    "profile.datetimeNotVerifiableNote":
+      "{{count}} row(s) have a missing or invalid Loaded/Empty Datetime and could not be checked. Information only — these rows are not blocked.",
+    "profile.datetimeProfileColumn": "Profile",
+    "profile.datetimeReportDateColumn": "Report Date",
+    "profile.datetimeShiftColumn": "Shift",
+    "profile.datetimeLoadedColumn": "Loaded Datetime",
+    "profile.datetimeEmptyColumn": "Empty Datetime",
+    "datetimeConflict.warningLine1": "Loaded Datetime is later than Empty Datetime.",
+    "datetimeConflict.warningLine2": "Please verify the original weighing timestamps.",
+    "datetimeConflict.statusUnresolved": "Unresolved",
+    "datetimeConflict.statusConfirmed": "Confirmed",
+    "datetimeConflict.statusConfirmedDetail": "{{confirmedBy}} · {{reference}} · {{time}}",
+    "datetimeConflict.confirmOriginal": "Confirm Original Data",
+    "datetimeConflict.contact": "Contact Weighbridge",
+    "datetimeConflict.confirmIntro":
+      "Confirm that the original weighing timestamps are correct despite their chronological conflict. Neither timestamp is changed or swapped.",
+    "datetimeConflict.reasonRequired": "Enter a clarification reason or reference.",
+    "datetimeConflict.noIdentity": "This row has no source identity, so it cannot be confirmed.",
+    "datetimeConflict.disclaimer":
+      "This confirmation acknowledges an exception for this session only. The conflict does not disappear, and the original data and Excel file are not modified.",
+    "datetimeConflict.contactTitle": "Contact Weighbridge",
+    "datetimeConflict.contactIntro":
+      "Copy this message and send it to the weighbridge team yourself. Nothing is sent automatically, and copying it does not resolve the conflict.",
+    "datetimeConflict.messageLabel": "Clarification message",
+    "datetimeConflict.copyMessage": "Copy Message",
     "profile.otherBlockingHeading": "Other Blocking Issues ({{count}}) — Action required",
     "profile.blockingCategoryNoRows":
       "See Validation Report for the count. Row-level detail is not tracked for this category.",
@@ -794,6 +829,41 @@ const translations = {
       "Tidak ada pengecualian yang dibuat. Temuan Net rendah ini tetap belum dikonfirmasi dan penyalinan tetap diblokir sampai file sumber yang telah diperbaiki diunggah ulang dan pembersihan dijalankan ulang.",
     "lowNetException.optionB": "Tim timbangan mengonfirmasi Net raw dapat digunakan",
     "blockingSummary.lowNetWeight": "{{count}} Net <20 t belum dikonfirmasi",
+    // Weighing Datetime Integrity (v2.0.0)
+    "validation.datetimeConflictTotal": "Total Konflik Waktu Penimbangan",
+    "validation.datetimeConflictUnresolved": "Konflik Belum Diselesaikan",
+    "validation.datetimeConflictConfirmed": "Konflik Terkonfirmasi",
+    "validation.datetimeNotVerifiable": "Pasangan Waktu Tidak Dapat Diverifikasi (info)",
+    "blockingSummary.datetimeConflict": "{{count}} konflik waktu penimbangan belum diselesaikan",
+    "profile.datetimeConflictHeading": "Konflik Waktu Penimbangan ({{count}}) — Perlu klarifikasi operator",
+    "profile.datetimeConflictConfirmedHeading": "Konflik Waktu Penimbangan Terkonfirmasi ({{count}}) — Data asli digunakan",
+    "profile.datetimeConflictConfirmedNote":
+      "Setiap konflik di bawah sudah dikonfirmasi operator bahwa waktu aslinya benar. Konflik urutan waktunya tetap ada dan tetap terlihat di sini — tidak ada waktu yang diubah.",
+    "profile.datetimeNotVerifiableNote":
+      "{{count}} baris memiliki Loaded/Empty Datetime yang kosong atau tidak valid sehingga tidak dapat diperiksa. Hanya informasi — baris ini tidak diblokir.",
+    "profile.datetimeProfileColumn": "Profile",
+    "profile.datetimeReportDateColumn": "Tanggal Laporan",
+    "profile.datetimeShiftColumn": "Shift",
+    "profile.datetimeLoadedColumn": "Loaded Datetime",
+    "profile.datetimeEmptyColumn": "Empty Datetime",
+    "datetimeConflict.warningLine1": "Waktu timbang isi tercatat lebih akhir daripada waktu timbang kosong.",
+    "datetimeConflict.warningLine2": "Mohon verifikasi waktu penimbangan pada data sumber.",
+    "datetimeConflict.statusUnresolved": "Belum diselesaikan",
+    "datetimeConflict.statusConfirmed": "Terkonfirmasi",
+    "datetimeConflict.statusConfirmedDetail": "{{confirmedBy}} · {{reference}} · {{time}}",
+    "datetimeConflict.confirmOriginal": "Konfirmasi Data Asli",
+    "datetimeConflict.contact": "Hubungi Timbangan",
+    "datetimeConflict.confirmIntro":
+      "Konfirmasikan bahwa waktu penimbangan asli sudah benar meskipun urutan waktunya bertentangan. Kedua waktu tidak diubah atau ditukar.",
+    "datetimeConflict.reasonRequired": "Isi alasan atau referensi klarifikasi.",
+    "datetimeConflict.noIdentity": "Baris ini tidak memiliki identitas sumber sehingga tidak dapat dikonfirmasi.",
+    "datetimeConflict.disclaimer":
+      "Konfirmasi ini hanya mengakui pengecualian untuk sesi ini. Konflik tidak hilang, dan data asli serta file Excel tidak diubah.",
+    "datetimeConflict.contactTitle": "Hubungi Timbangan",
+    "datetimeConflict.contactIntro":
+      "Salin pesan ini dan kirim sendiri ke tim timbangan. Tidak ada yang dikirim otomatis, dan menyalin pesan tidak menyelesaikan konflik.",
+    "datetimeConflict.messageLabel": "Pesan klarifikasi",
+    "datetimeConflict.copyMessage": "Salin Pesan",
     "profile.otherBlockingHeading": "Masalah Penghambat Lainnya ({{count}}) — Perlu tindakan",
     "profile.blockingCategoryNoRows":
       "Lihat Laporan Validasi untuk jumlahnya. Detail per baris tidak dilacak untuk kategori ini.",

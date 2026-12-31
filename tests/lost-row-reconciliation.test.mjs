@@ -277,7 +277,7 @@ test("F - out-of-window rows stay in one DS group as informational notes only", 
 });
 
 // --- TEST G: TSV schema/column-order non-regression.
-test("G - TSV output uses the approved 12-column schema and excludes Profile", async () => {
+test("G - TSV output uses the approved 14-column schema (12 existing + 2 appended datetime columns) and excludes Profile", async () => {
   const rows = Array.from({ length: 6 }, (_, i) => buildValidRow(i));
   const buffer = buildWorkbookBuffer(FULL_HEADERS, rows, { trailingBlankRows: 6 });
   const { result } = await readAndClean(buffer);
@@ -295,6 +295,8 @@ test("G - TSV output uses the approved 12-column schema and excludes Profile", a
     "PILE ID",
     "Source",
     "Grade",
+    "Loaded Datetime",
+    "Empty Datetime",
   ]);
 
   const tsv = rowsToTsv(result.cleanRows);

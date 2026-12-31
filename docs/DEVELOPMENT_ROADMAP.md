@@ -3,9 +3,10 @@
 | Version | Scope | Status |
 | --- | --- | --- |
 | v1.3.2 | Final Stabilization | COMPLETE |
-| v1.4.1 | Phase 1 — Data Integrity | PASS — Pending Commit & Push |
+| v1.4.1 | Phase 1 — Data Integrity | PASS — Committed (`37ae278`) |
 | v1.4.2 | Phase 2 — Advanced Data Validation | Planned |
 | v1.4.2 | Final Validation & Release | Planned |
+| v2.0.0 | Operational Release 2027 — Output Schema Extension | Implemented — Pending Review |
 
 The v1.3.2 stabilization phase is closed. The Supervisor approved OBS-1
 and reported PASS for MV-01 through MV-11. The committed baseline `1f6ce65`

@@ -7,10 +7,12 @@ import { READINESS, isCopyScopeBlocked } from "../core/readiness.js";
 import { getGroupReadiness, summarizeGroupReadiness } from "./group-readiness.js";
 import { startNewRun as startNewWeightExceptionRun } from "../core/weight-exception-store.js";
 import { startNewRun as startNewLowNetExceptionRun } from "../core/low-net-weight-store.js";
+import { startNewRun as startNewDatetimeConflictRun } from "../core/datetime-conflict-store.js";
 import { getGroupKey } from "../core/group-key.js";
 import { closeViewAllRowsModal } from "./view-all-modal.js";
 import { closeWeightExceptionDialog } from "./weight-exception-dialog.js";
 import { closeLowNetWeightDialog } from "./low-net-weight-dialog.js";
+import { closeDatetimeConflictDialog } from "./datetime-conflict-dialog.js";
 import { t, subscribeLanguage } from "./i18n.js";
 import { READINESS_SHORT_KEY } from "./group-status-presentation.js";
 
@@ -395,8 +397,10 @@ export function mountResultPage(
     closeViewAllRowsModal();
     closeWeightExceptionDialog();
     closeLowNetWeightDialog();
+    closeDatetimeConflictDialog();
     startNewWeightExceptionRun();
     startNewLowNetExceptionRun();
+    startNewDatetimeConflictRun();
     activeGroupKeyByProfile = new Map();
     activeSectionByProfile = new Map();
     currentResult = { groups: [], warnings: [], fileErrors: [], listDtInfo: null };
@@ -421,8 +425,10 @@ export function mountResultPage(
     closeViewAllRowsModal();
     closeWeightExceptionDialog();
     closeLowNetWeightDialog();
+    closeDatetimeConflictDialog();
     startNewWeightExceptionRun();
     startNewLowNetExceptionRun();
+    startNewDatetimeConflictRun();
     activeGroupKeyByProfile = new Map();
     activeSectionByProfile = new Map();
     currentResult = {

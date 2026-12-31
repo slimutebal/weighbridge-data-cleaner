@@ -8,10 +8,13 @@ See `docs/INFRASTRUCTURE_BLUEPRINT.md` for the confirmed infrastructure referenc
 
 **Status:** the v0.2 Operational Pilot passed
 (`docs/PILOT_VALIDATION_LOG.md`). Latest tagged release: **`v1.0.3`**.
-The **1.4.1** Data Integrity working tree passed the Final Supervisor Gate.
-DI-01 through DI-07 are implemented and Supervisor-approved. Manual commit
-and push are pending. The committed v1.3.2 baseline `1f6ce65` includes the
-Supervisor-approved OBS-1 upload protection.
+The current application version is **2.0.0** (Operational Release 2027, Output
+Schema Extension): the clean data output gains two appended columns,
+`Loaded Datetime` and `Empty Datetime`. It is built on the **1.4.1** Data
+Integrity baseline `37ae278` (Final Supervisor Gate PASS, DI-01 through
+DI-07). The v2.0.0 working tree is pending review and is not committed.
+The committed v1.3.2 baseline `1f6ce65` includes the Supervisor-approved
+OBS-1 upload protection.
 See the [versioning policy](docs/VERSIONING_POLICY.md) and
 [development roadmap](docs/DEVELOPMENT_ROADMAP.md).
 

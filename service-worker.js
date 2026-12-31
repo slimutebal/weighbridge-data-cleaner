@@ -79,7 +79,7 @@
 //     construction.
 
 const CACHE_PREFIX = "weighbridge-cleaner-shell-";
-const CACHE_REVISION = "58c1a059088cb27b";
+const CACHE_REVISION = "d08848f457e5cc40";
 const CACHE_NAME = CACHE_PREFIX + CACHE_REVISION;
 
 // Fixed, explicit application-shell allowlist. Every entry here is
@@ -106,6 +106,7 @@ const APP_SHELL_URLS = [
   "./js/core/app-settings.js",
   "./js/core/app-update.js",
   "./js/core/cleaning-orchestrator.js",
+  "./js/core/datetime-conflict-store.js",
   "./js/core/datetime-utils.js",
   "./js/core/decimal-preference.js",
   "./js/core/excel-reader.js",
@@ -127,6 +128,7 @@ const APP_SHELL_URLS = [
   "./js/core/shift-classifier.js",
   "./js/core/tsv-exporter.js",
   "./js/core/validation-engine.js",
+  "./js/core/weighing-datetime.js",
   "./js/core/weight-exception-store.js",
   "./js/core/weight-integrity.js",
   "./js/profiles/esg/cleaner.js",
@@ -140,6 +142,7 @@ const APP_SHELL_URLS = [
   "./js/ui/app-update-panel.js",
   "./js/ui/cleaning-overview-page.js",
   "./js/ui/clipboard-utils.js",
+  "./js/ui/datetime-conflict-dialog.js",
   "./js/ui/decimal-format-selector.js",
   "./js/ui/dt-correction-model.js",
   "./js/ui/dt-correction-panel.js",

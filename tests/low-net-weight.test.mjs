@@ -624,7 +624,7 @@ test("Q - shift/grouping non-regression: low-net validation never splits or crea
   assert.ok(result.cleanRows.every((r) => r.Shift === "NS"));
 });
 
-test("R - TSV non-regression: 12-column schema unchanged, Recorded Net copied, no low-net metadata leaks", async () => {
+test("R - TSV non-regression: 12 existing columns unchanged (+2 appended datetime columns), Recorded Net copied, no low-net metadata leaks", async () => {
   startNewRun();
   const result = await readAndClean(
     cleanHync,
@@ -650,6 +650,8 @@ test("R - TSV non-regression: 12-column schema unchanged, Recorded Net copied, n
     "PILE ID",
     "Source",
     "Grade",
+    "Loaded Datetime",
+    "Empty Datetime",
   ]);
 
   const tsv = rowsToTsv(result.cleanRows);

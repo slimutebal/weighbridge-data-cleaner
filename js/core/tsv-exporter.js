@@ -13,6 +13,8 @@ export const OUTPUT_COLUMN_ORDER = [
   "PILE ID",
   "Source",
   "Grade",
+  "Loaded Datetime",
+  "Empty Datetime",
 ];
 
 export function rowsToTsv(rows, { includeHeader = false, decimalSeparator = "." } = {}) {

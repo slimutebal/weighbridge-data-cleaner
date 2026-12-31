@@ -46,8 +46,19 @@ function test(name, fn) {
   results.push({ name, fn });
 }
 
-test("TSV column order/schema is unchanged", () => {
-  assert.deepEqual(result.columnOrder, baseline.columnOrder);
+// v2.0.0 appends exactly two datetime columns. The frozen baseline fixture is
+// deliberately NOT regenerated: the baseline columns must be unchanged and the
+// two new columns are the only addition.
+const NEW_COLS = ["Loaded Datetime", "Empty Datetime"];
+function withoutNewColumns(tsv) {
+  return tsv
+    .split("\n")
+    .map((line) => line.split("\t").slice(0, -NEW_COLS.length).join("\t"))
+    .join("\n");
+}
+
+test("TSV column order/schema is the baseline plus the two appended datetime columns", () => {
+  assert.deepEqual(result.columnOrder, [...baseline.columnOrder, ...NEW_COLS]);
 });
 
 test("listDtInfo (source/recordCount/duplicateCount) is unchanged", () => {
@@ -79,7 +90,7 @@ for (const [key, bGroup] of baseByKey) {
 
   test(`${key}: TSV output is byte-identical, including every Contractor cell`, () => {
     const rGroup = resultByKey.get(key);
-    assert.equal(rGroup.tsv, bGroup.tsv, "TSV output must be byte-identical: zero new differences of any kind permitted in OFFLINE-2");
+    assert.equal(withoutNewColumns(rGroup.tsv), bGroup.tsv, "TSV output must be byte-identical: zero new differences of any kind permitted in OFFLINE-2");
   });
 }
 

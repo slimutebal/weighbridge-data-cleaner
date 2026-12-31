@@ -947,3 +947,32 @@ evidence in the upload dialog and remain outside the accepted export scope.
 For ESG, the existing shift vote takes precedence if it has eligible rows.
 When it has none, timestamps from the retained invalid-Net preview rows can
 establish the bucket so the operator can review the file.
+
+## 23. Loaded and Empty Datetime output columns (v2.0.0)
+
+The clean data output (Clean Data Preview, View All Rows and TSV copy) appends
+two columns after `Grade`, for every profile:
+
+```text
+[existing 12 columns], Loaded Datetime, Empty Datetime
+```
+
+| Profile | Loaded Datetime | Empty Datetime |
+| --- | --- | --- |
+| HYNC | 毛重时间 | 皮重时间 |
+| SLNC | 毛重时间 | 皮重时间 |
+| ESG | JAM TIMBANG ISI | JAM TIMBANG KOSONG |
+
+- Format `YYYY-MM-DD HH:mm:ss`, local wall-clock time as stored in the source.
+  No timezone conversion. The existing date-only `Datetime` column is unchanged.
+- `Loaded Datetime` is the same source timestamp the row already uses for
+  `Datetime`, shown with its time. It may therefore repeat `Datetime`.
+- `Empty Datetime` is read from its own cell with the shared parser
+  (`getSourceOwnDateTime` in `js/core/datetime-utils.js`). The cell must carry
+  its own calendar date: it is never completed from the report date, and the
+  two timestamps are not forced onto the same date, so midnight crossings are
+  preserved.
+- A missing column, blank, time-only, or unparseable `Empty Datetime` is output
+  blank. Nothing is fabricated, and neither column adds a row-rejection rule or
+  changes cleaning eligibility, validation, reconciliation or reports.
+- No durations or cycle times are calculated.

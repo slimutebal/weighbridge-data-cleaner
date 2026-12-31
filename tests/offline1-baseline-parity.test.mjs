@@ -41,7 +41,15 @@ const result = await runPipelineOnSamples();
 const COLS = baseline.columnOrder;
 const CONTRACTOR_IDX = COLS.indexOf("Contractor");
 assert.ok(CONTRACTOR_IDX >= 0, "OUTPUT_COLUMN_ORDER must still include Contractor");
-assert.deepEqual(result.columnOrder, COLS, "TSV column order/schema must be unchanged");
+// v2.0.0 appends exactly two datetime columns. The frozen baseline fixture is
+// deliberately NOT regenerated: every baseline column must keep its position
+// and value, and the two new columns are the only addition (see NEW_COLS).
+const NEW_COLS = ["Loaded Datetime", "Empty Datetime"];
+assert.deepEqual(
+  result.columnOrder,
+  [...COLS, ...NEW_COLS],
+  "TSV column order/schema must be the baseline plus the two appended datetime columns"
+);
 
 function groupKey(g) {
   return `${g.profile}|${g.date}|${g.bucket}`;
@@ -100,8 +108,13 @@ for (const [key, bGroup] of baseByKey) {
     let contractorResolutions = 0;
     for (let i = 0; i < bLines.length; i++) {
       const bCols = bLines[i].split("\t");
-      const rCols = rLines[i].split("\t");
-      assert.equal(rCols.length, bCols.length, `row ${i}: TSV column count must be identical`);
+      const rAllCols = rLines[i].split("\t");
+      assert.equal(
+        rAllCols.length,
+        bCols.length + NEW_COLS.length,
+        `row ${i}: TSV must have exactly the baseline columns plus the two appended datetime columns`
+      );
+      const rCols = rAllCols.slice(0, bCols.length);
       for (let c = 0; c < bCols.length; c++) {
         if (bCols[c] === rCols[c]) continue;
         assert.equal(

@@ -9,6 +9,7 @@
 import { getGroupKey } from "../core/group-key.js";
 import { applyApprovalsToValidation } from "../core/weight-exception-store.js";
 import { applyLowNetApprovalsToValidation } from "../core/low-net-weight-store.js";
+import { applyDatetimeApprovalsToValidation } from "../core/datetime-conflict-store.js";
 import {
   computeGroupReadiness,
   summarizeGroupReadiness as summarizeGroupReadinessCore,
@@ -22,7 +23,8 @@ import {
 export function getEffectiveValidation(group) {
   const groupId = getGroupKey(group);
   const withWeightApprovals = applyApprovalsToValidation(group.validation, groupId);
-  return applyLowNetApprovalsToValidation(withWeightApprovals, groupId);
+  const withLowNetApprovals = applyLowNetApprovalsToValidation(withWeightApprovals, groupId);
+  return applyDatetimeApprovalsToValidation(withLowNetApprovals, groupId);
 }
 
 export function getGroupReadiness(group) {

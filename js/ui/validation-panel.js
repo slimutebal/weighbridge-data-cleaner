@@ -287,5 +287,29 @@ export function renderDetailedMetrics(container, validation, decimalSeparator = 
     createMetricRow(t("validation.lowNetWeightApproved"), validation.approvedLowNetExceptionCount || 0)
   );
 
+  // Weighing Datetime Conflict (v2.0.0) — Total / Unresolved / Confirmed,
+  // plus an informational not-verifiable count (never blocking).
+  wrap.appendChild(
+    createMetricRow(
+      t("validation.datetimeConflictTotal"),
+      validation.totalDatetimeConflictCount ?? validation.datetimeConflictCount ?? 0
+    )
+  );
+  wrap.appendChild(
+    createMetricRow(
+      t("validation.datetimeConflictUnresolved"),
+      validation.unresolvedDatetimeConflictCount ?? validation.datetimeConflictCount ?? 0
+    )
+  );
+  wrap.appendChild(
+    createMetricRow(
+      t("validation.datetimeConflictConfirmed"),
+      validation.confirmedDatetimeConflictCount || 0
+    )
+  );
+  wrap.appendChild(
+    createMetricRow(t("validation.datetimeNotVerifiable"), validation.datetimeNotVerifiableCount || 0)
+  );
+
   container.appendChild(wrap);
 }

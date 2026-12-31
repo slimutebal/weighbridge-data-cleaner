@@ -124,8 +124,19 @@ export function computeGroupReadiness(validation) {
   // v1.1.0-era behavior of every other blocking category here.
   const lowNetBlockingCount =
     validation.unresolvedLowNetCount ?? validation.lowNetWeightCount ?? 0;
+  // Weighing Datetime Conflict (v2.0.0): additive to the categories above and
+  // its own addend, never folded into otherBlocking. Only *unresolved*
+  // conflicts block; a caller that never applies datetime confirmations
+  // (unresolvedDatetimeConflictCount undefined) falls back to the raw total.
+  // Not-verifiable pairs are informational and never counted here.
+  const datetimeConflictBlockingCount =
+    validation.unresolvedDatetimeConflictCount ?? validation.datetimeConflictCount ?? 0;
   const blockingCount =
-    validation.unmatchedDtCount + otherBlockingCount + weightIntegrityBlockingCount + lowNetBlockingCount;
+    validation.unmatchedDtCount +
+    otherBlockingCount +
+    weightIntegrityBlockingCount +
+    lowNetBlockingCount +
+    datetimeConflictBlockingCount;
 
   // Approved weight/low-net exceptions (v1.2.0 D011, v1.3.0) are
   // informational, never "fully clean" — a group with zero unresolved
@@ -140,7 +151,8 @@ export function computeGroupReadiness(validation) {
   } else if (
     validation.shiftWarningCount > 0 ||
     (validation.approvedWeightExceptionCount || 0) > 0 ||
-    (validation.approvedLowNetExceptionCount || 0) > 0
+    (validation.approvedLowNetExceptionCount || 0) > 0 ||
+    (validation.confirmedDatetimeConflictCount || 0) > 0
   ) {
     status = READINESS.READY_WITH_INFO;
   }
@@ -153,6 +165,7 @@ export function computeGroupReadiness(validation) {
     otherBlockingCount,
     weightIntegrityBlockingCount,
     lowNetBlockingCount,
+    datetimeConflictBlockingCount,
     blockingCount,
   };
 }
