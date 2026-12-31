@@ -976,3 +976,62 @@ two columns after `Grade`, for every profile:
   blank. Nothing is fabricated, and neither column adds a row-rejection rule or
   changes cleaning eligibility, validation, reconciliation or reports.
 - No durations or cycle times are calculated.
+
+## 24. Dumping Location output column (v2.0.0)
+
+The clean data output (Clean Data Preview, View All Rows and TSV copy) appends
+one further informational column as the 15th and last column, immediately after
+`Empty Datetime`, for every profile:
+
+```text
+[existing 12 columns], Loaded Datetime, Empty Datetime, Dumping Location
+```
+
+`OUTPUT_COLUMN_ORDER` in `js/core/tsv-exporter.js` remains the single source of
+truth for the column order; the preview, View All Rows and TSV all consume it.
+The existing 14 columns keep their exact order, values and formatting.
+
+### Source column
+
+The value is read from the transaction's own source cell on the first
+worksheet. It is never derived from Profile, Buyer, PILE ID or selling code.
+
+| Profile | Source header | Raw value | Normalized value |
+| --- | --- | --- | --- |
+| ESG | `LOKASI DUMPING` | `35万堆场` | `1. 350K STOCKPILE` |
+| ESG | `LOKASI DUMPING` | `B矿区` | `2. MINING AREA B` |
+| ESG | `LOKASI DUMPING` | `3号镍矿堆场` | `3. STOCKPILE 3` |
+| HYNC | `收货单位` | `镍矿堆场B (STOCK FILE B ORE)` | `STOCKPILE B` |
+| SLNC | `收货单位` | `STOCK FILE ORE 镍矿堆场` | `ORE STOCKPILE` |
+
+- ESG resolves the column per repeated header block, so each block uses its own
+  `LOKASI DUMPING` position (same multi-block handling as every other ESG
+  column).
+- The HYNC and SLNC mappings were verified against historical samples from
+  October through December 2026. The anomalous HYNC/SLNC data from
+  December 30, 2026 is not a mapping reference.
+
+### Normalization (`normalizeDumpingLocation(value, profile)`, `js/core/normalizers.js`)
+
+- Recognized value (exact match for that profile, after trimming surrounding
+  whitespace): the mapped English value. Mappings are profile-specific, so one
+  profile's raw spelling is not mapped under another profile.
+- Unrecognized value: preserved as-is (surrounding whitespace trimmed). No fuzzy
+  matching. A tab, line break or Unicode line/paragraph separator *inside* an
+  unrecognized value is replaced by a single space so it can never shift TSV
+  column or row boundaries; nothing else in the value is altered.
+- Empty source cell: empty string.
+- Missing source column: empty string for every row.
+- No default location is ever fabricated from the profile or any other field.
+
+### Scope
+
+- The source column is optional. It is not part of any required-header
+  detection, so a file without it is still recognized and cleaned.
+- The column is informational only. It adds no row-rejection rule and no
+  warning, validation error, confirmation dialog or copy-blocking condition for
+  a missing or unrecognized location, and does not affect profile detection,
+  row eligibility, shift detection, report dates, datetime conflict handling,
+  weight integrity, minimum net weight, reconciliation, Contractor/Buyer
+  mapping, delivery term logic, report calculations or copy readiness.
+- Tests: `tests/dumping-location.test.mjs`.

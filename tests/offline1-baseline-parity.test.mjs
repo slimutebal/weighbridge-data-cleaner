@@ -41,14 +41,15 @@ const result = await runPipelineOnSamples();
 const COLS = baseline.columnOrder;
 const CONTRACTOR_IDX = COLS.indexOf("Contractor");
 assert.ok(CONTRACTOR_IDX >= 0, "OUTPUT_COLUMN_ORDER must still include Contractor");
-// v2.0.0 appends exactly two datetime columns. The frozen baseline fixture is
-// deliberately NOT regenerated: every baseline column must keep its position
-// and value, and the two new columns are the only addition (see NEW_COLS).
-const NEW_COLS = ["Loaded Datetime", "Empty Datetime"];
+// v2.0.0 appends two datetime columns, followed by the informational Dumping
+// Location column. The frozen baseline fixture is deliberately NOT
+// regenerated: every baseline column must keep its position and value, and
+// the appended columns are the only addition (see NEW_COLS).
+const NEW_COLS = ["Loaded Datetime", "Empty Datetime", "Dumping Location"];
 assert.deepEqual(
   result.columnOrder,
   [...COLS, ...NEW_COLS],
-  "TSV column order/schema must be the baseline plus the two appended datetime columns"
+  "TSV column order/schema must be the baseline plus the appended datetime and Dumping Location columns"
 );
 
 function groupKey(g) {
@@ -112,7 +113,7 @@ for (const [key, bGroup] of baseByKey) {
       assert.equal(
         rAllCols.length,
         bCols.length + NEW_COLS.length,
-        `row ${i}: TSV must have exactly the baseline columns plus the two appended datetime columns`
+        `row ${i}: TSV must have exactly the baseline columns plus the appended datetime and Dumping Location columns`
       );
       const rCols = rAllCols.slice(0, bCols.length);
       for (let c = 0; c < bCols.length; c++) {

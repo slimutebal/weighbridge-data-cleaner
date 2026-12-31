@@ -16,6 +16,7 @@ import {
   parseSourceGrade,
   deriveType,
   deriveBuyerHyncSlnc,
+  normalizeDumpingLocation,
 } from "../../core/normalizers.js";
 import { validateWeightIntegrity } from "../../core/weight-integrity.js";
 import { validateMinimumNetWeight } from "../../core/net-weight-validation.js";
@@ -40,6 +41,8 @@ const DATE_HEADER = "日期";
 const TIMESTAMP_HEADER = "毛重时间";
 const EMPTY_TIMESTAMP_HEADER = "皮重时间";
 const SPEC_HEADER = "规格";
+// Optional source column (收货单位): never part of REQUIRED_HEADERS.
+const DUMPING_LOCATION_HEADER = "收货单位";
 const PROFILE_ID = "SLNC";
 
 export function clean(workbook, { joinContractor, listDt, weightIntegrityConfig, minimumNetWeightConfig, uploadId }) {
@@ -70,6 +73,7 @@ export function clean(workbook, { joinContractor, listDt, weightIntegrityConfig,
   const tareColumn = headerMap[TARE_HEADER];
   const netColumn = headerMap[NET_HEADER];
   const specColumn = headerMap[SPEC_HEADER];
+  const dumpingLocationColumn = headerMap[DUMPING_LOCATION_HEADER];
 
   if (markerColumn === -1 || timestampColumn === undefined) return null;
 
@@ -171,6 +175,10 @@ export function clean(workbook, { joinContractor, listDt, weightIntegrityConfig,
       Grade: grade,
       "Loaded Datetime": timestamp,
       "Empty Datetime": emptyTimestamp,
+      "Dumping Location": normalizeDumpingLocation(
+        dumpingLocationColumn !== undefined ? row[dumpingLocationColumn] : "",
+        PROFILE_ID
+      ),
       Profile: PROFILE_ID,
       _timestamp: timestamp,
       _rawDtId: dtIdRaw,

@@ -46,10 +46,11 @@ function test(name, fn) {
   results.push({ name, fn });
 }
 
-// v2.0.0 appends exactly two datetime columns. The frozen baseline fixture is
-// deliberately NOT regenerated: the baseline columns must be unchanged and the
-// two new columns are the only addition.
-const NEW_COLS = ["Loaded Datetime", "Empty Datetime"];
+// v2.0.0 appends two datetime columns, followed by the informational Dumping
+// Location column. The frozen baseline fixture is deliberately NOT
+// regenerated: the baseline columns must be unchanged and the appended
+// columns are the only addition.
+const NEW_COLS = ["Loaded Datetime", "Empty Datetime", "Dumping Location"];
 function withoutNewColumns(tsv) {
   return tsv
     .split("\n")
@@ -57,7 +58,7 @@ function withoutNewColumns(tsv) {
     .join("\n");
 }
 
-test("TSV column order/schema is the baseline plus the two appended datetime columns", () => {
+test("TSV column order/schema is the baseline plus the appended datetime and Dumping Location columns", () => {
   assert.deepEqual(result.columnOrder, [...baseline.columnOrder, ...NEW_COLS]);
 });
 

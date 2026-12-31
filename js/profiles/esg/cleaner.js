@@ -16,6 +16,7 @@ import {
   parseSourceGrade,
   deriveType,
   deriveBuyerEsg,
+  normalizeDumpingLocation,
 } from "../../core/normalizers.js";
 import { validateWeightIntegrity } from "../../core/weight-integrity.js";
 import { validateMinimumNetWeight } from "../../core/net-weight-validation.js";
@@ -35,6 +36,9 @@ const TARE_HEADER = "TIMBANGAN KOSONG";
 const NET_HEADER = "TIMBANGAN BERSIH";
 const PILE_ID_HEADER = "PILE ID";
 const KODE_ORE_HEADER = "KODE ORE";
+// Optional source column: never part of REQUIRED_HEADERS. Looked up per
+// header block, so repeated-header blocks each use their own column.
+const DUMPING_LOCATION_HEADER = "LOKASI DUMPING";
 const PROFILE_ID = "ESG";
 
 function normalizeRow(row) {
@@ -108,6 +112,7 @@ export function clean(workbook, { joinContractor, listDt, weightIntegrityConfig,
     const netColumn = headerMap[NET_HEADER];
     const pileIdColumn = headerMap[PILE_ID_HEADER];
     const kodeOreColumn = headerMap[KODE_ORE_HEADER];
+    const dumpingLocationColumn = headerMap[DUMPING_LOCATION_HEADER];
     if (timestampColumn === undefined) return;
 
     for (let i = dataStart; i < dataEnd; i++) {
@@ -187,6 +192,10 @@ export function clean(workbook, { joinContractor, listDt, weightIntegrityConfig,
         Grade: grade,
         "Loaded Datetime": timestamp,
         "Empty Datetime": emptyTimestamp,
+        "Dumping Location": normalizeDumpingLocation(
+          dumpingLocationColumn !== undefined ? row[dumpingLocationColumn] : "",
+          PROFILE_ID
+        ),
         Profile: PROFILE_ID,
         _timestamp: timestamp,
         _sourceRowId: sourceRowId,

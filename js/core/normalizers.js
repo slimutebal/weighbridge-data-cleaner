@@ -97,6 +97,49 @@ export function parseSourceGrade(value) {
   return { source, grade: gradeRaw.trim() };
 }
 
+// Dumping Location (informational output column, appended after Empty
+// Datetime). The value is always read from the transaction's own source
+// cell — never derived from Profile, Buyer, PILE ID or selling code — and
+// is purely display data: it never affects eligibility, validation, copy
+// readiness or any report calculation.
+//
+// Mapping is exact, per profile (no fuzzy matching, no defaults). HYNC and
+// SLNC share the 收货单位 header but spell their stockpile differently, so
+// the mapping is keyed by profile. Only surrounding whitespace is tolerated
+// when matching.
+const DUMPING_LOCATION_MAPS = {
+  ESG: {
+    "35万堆场": "1. 350K STOCKPILE",
+    "B矿区": "2. MINING AREA B",
+    "3号镍矿堆场": "3. STOCKPILE 3",
+  },
+  HYNC: {
+    "镍矿堆场B (STOCK FILE B ORE)": "STOCKPILE B",
+  },
+  SLNC: {
+    "STOCK FILE ORE 镍矿堆场": "ORE STOCKPILE",
+  },
+};
+
+// Tab / line breaks would shift TSV column or row boundaries. Any such run
+// inside an unrecognized value collapses to a single space; nothing else in
+// the value is altered.
+const TSV_BREAKING_CHARS = /[\t\r\n\u0085\u2028\u2029]+/g;
+
+export function normalizeDumpingLocation(value, profile) {
+  if (value === undefined || value === null) return "";
+
+  const trimmed = String(value).trim();
+  if (!trimmed) return "";
+
+  const map = DUMPING_LOCATION_MAPS[profile];
+  if (map && Object.prototype.hasOwnProperty.call(map, trimmed)) {
+    return map[trimmed];
+  }
+
+  return trimmed.replace(TSV_BREAKING_CHARS, " ");
+}
+
 export function deriveType(pileId) {
   const value = (pileId || "").toUpperCase();
   return value.includes("EX") ? "EXW" : "DAP";

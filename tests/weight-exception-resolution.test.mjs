@@ -373,6 +373,7 @@ test("K - TSV non-regression: schema/column order unchanged, approval metadata n
     "Grade",
     "Loaded Datetime",
     "Empty Datetime",
+    "Dumping Location",
   ]);
 
   const tsv = rowsToTsv(rows);

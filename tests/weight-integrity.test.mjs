@@ -585,6 +585,7 @@ test("O - TSV output schema/column order/row count unchanged; no weight-integrit
     "Grade",
     "Loaded Datetime",
     "Empty Datetime",
+    "Dumping Location",
   ]);
 
   const tsv = rowsToTsv(result.cleanRows);

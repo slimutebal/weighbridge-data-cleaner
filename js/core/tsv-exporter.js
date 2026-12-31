@@ -15,6 +15,7 @@ export const OUTPUT_COLUMN_ORDER = [
   "Grade",
   "Loaded Datetime",
   "Empty Datetime",
+  "Dumping Location",
 ];
 
 export function rowsToTsv(rows, { includeHeader = false, decimalSeparator = "." } = {}) {

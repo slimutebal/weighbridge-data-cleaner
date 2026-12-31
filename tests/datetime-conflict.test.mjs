@@ -262,9 +262,9 @@ test("confirmation: original datetimes, clean values and TSV are unchanged by co
   assert.equal(rowsToTsv(group.rows), tsvBefore);
   assert.deepEqual(group.rows.map((r) => [r[LOADED].getTime(), r[EMPTY].getTime()]), snapshot);
   assert.equal(group.rows.length, countBefore, "conflicting row stays in the output");
-  assert.equal(OUTPUT_COLUMN_ORDER.length, 14);
+  assert.equal(OUTPUT_COLUMN_ORDER.length, 15);
   assert.ok(!JSON.stringify(OUTPUT_COLUMN_ORDER).match(/confirm|status|reason/i), "no status/reason output column");
-  assert.equal(rowsToTsv(group.rows).split("\n")[0].split("\t").length, 14);
+  assert.equal(rowsToTsv(group.rows).split("\n")[0].split("\t").length, 15);
 });
 
 test("confirmation: other blocking issues keep blocking, and other issues are not suppressed", () => {

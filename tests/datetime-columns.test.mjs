@@ -91,10 +91,10 @@ test("getSourceOwnDateTime: missing, invalid and date-less values are null (neve
 });
 
 // --------------------------------------------------------- output integration --
-test("output schema: existing 12 columns unchanged, exactly two columns appended in order", () => {
+test("output schema: existing 12 columns unchanged, datetime columns appended in order, then Dumping Location", () => {
   assert.deepEqual(OUTPUT_COLUMN_ORDER.slice(0, 12), EXISTING_COLUMNS);
-  assert.deepEqual(OUTPUT_COLUMN_ORDER.slice(12), [LOADED, EMPTY]);
-  assert.equal(OUTPUT_COLUMN_ORDER.length, 14);
+  assert.deepEqual(OUTPUT_COLUMN_ORDER.slice(12), [LOADED, EMPTY, "Dumping Location"]);
+  assert.equal(OUTPUT_COLUMN_ORDER.length, 15);
 });
 
 for (const [profile, { run, make }] of Object.entries(PROFILES)) {
@@ -116,8 +116,8 @@ for (const [profile, { run, make }] of Object.entries(PROFILES)) {
     const headerCells = header.split("\t");
     const bodyCells = body.split("\t");
     assert.deepEqual(headerCells, OUTPUT_COLUMN_ORDER);
-    assert.equal(bodyCells.length, 14);
-    assert.deepEqual(bodyCells.slice(-2), ["2026-07-14 05:30:27", "2026-07-14 06:02:57"]);
+    assert.equal(bodyCells.length, 15);
+    assert.deepEqual(bodyCells.slice(12, 14), ["2026-07-14 05:30:27", "2026-07-14 06:02:57"]);
     // Without the header option the body is identical (clipboard behaviour kept).
     assert.equal(rowsToTsv(rows, { includeHeader: false }), body);
   });
@@ -172,7 +172,7 @@ for (const [profile, { run, make }] of Object.entries(PROFILES)) {
 // --------------------------------------------------------- reference samples --
 test("reference samples: every clean row carries both datetimes in the required format", async () => {
   const snapshot = await runPipelineOnSamples();
-  assert.deepEqual(snapshot.columnOrder.slice(-2), [LOADED, EMPTY]);
+  assert.deepEqual(snapshot.columnOrder.slice(-3, -1), [LOADED, EMPTY]);
   const expectedFirst = {
     HYNC: ["2026-05-16 05:30:27", "2026-05-16 06:02:57"],
     SLNC: ["2026-05-16 05:16:49", "2026-05-16 06:15:04"],
@@ -181,7 +181,7 @@ test("reference samples: every clean row carries both datetimes in the required 
   for (const group of snapshot.groups) {
     const cells = group.tsvLines.map((line) => line.split("\t"));
     cells.forEach((c) => {
-      assert.equal(c.length, 14);
+      assert.equal(c.length, 15);
       assert.match(c[12], FORMAT);
       assert.match(c[13], FORMAT);
     });

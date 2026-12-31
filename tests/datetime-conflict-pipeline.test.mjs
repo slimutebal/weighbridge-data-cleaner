@@ -114,7 +114,7 @@ test("edited copy: counts, lost rows, tonnage, groups unchanged; only the edited
     la.forEach((line, n) => {
       const ca = line.split("\t");
       const cb = lb[n].split("\t");
-      assert.equal(cb.length, 14);
+      assert.equal(cb.length, 15);
       ca.forEach((cell, col) => {
         if (cell !== cb[col]) {
           changedCells += 1;

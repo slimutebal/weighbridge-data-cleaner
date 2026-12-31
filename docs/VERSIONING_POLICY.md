@@ -25,7 +25,7 @@ Commit `37ae278` recorded application version `1.4.1`.
 | v1.3.2 Supervisor Validation Gate | PASS. The Supervisor reported MV-01 through MV-11 as PASS. |
 | v1.4.1 Final Supervisor Gate | PASS. DI-01 through DI-07 approved. Manual validation PASS confirmed by the operator. [Validation record](OFFLINE_TEST_PLAN.md#v141-final-supervisor-gate) |
 | v1.4.1 repository state | Committed as `37ae278`. |
-| v2.0.0 | Operational Release 2027. Supervisor-approved application version. Scope: append `Loaded Datetime` and `Empty Datetime` to the clean data output ([specification §23](CLEANING_LOGIC_SPEC.md#23-loaded-and-empty-datetime-output-columns-v200)). Working tree only; review pending. |
+| v2.0.0 | Operational Release 2027. Supervisor-approved application version. Scope: append `Loaded Datetime`, `Empty Datetime` and `Dumping Location` to the clean data output ([specification §23](CLEANING_LOGIC_SPEC.md#23-loaded-and-empty-datetime-output-columns-v200), [§24](CLEANING_LOGIC_SPEC.md#24-dumping-location-output-column-v200)). Working tree only; review pending. |
 
 The header and Settings → Application Update show the running version
 from the `config/app-config.json` the window loaded. When offline, the
